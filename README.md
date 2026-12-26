@@ -1,34 +1,36 @@
-![SureOTA: actualizaciones por internet firmadas para ESP32 y ESP8266](docs/img/portada.svg)
+**English** · [Español](README.es.md)
 
-[![pruebas](https://github.com/flashstacks06/SureOTA/actions/workflows/pruebas.yml/badge.svg)](https://github.com/flashstacks06/SureOTA/actions/workflows/pruebas.yml) [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
+![SureOTA: signed over-the-air updates for ESP32 and ESP8266](docs/en/img/portada.svg)
 
-Librería de Arduino para actualizar equipos por internet sin miedo a dejarlos inservibles. El equipo solo instala lo que **tú firmaste** y, si es un ESP32 y la versión nueva falla, **regresa solo a la anterior**.
+[![tests](https://github.com/flashstacks06/SureOTA/actions/workflows/pruebas.yml/badge.svg)](https://github.com/flashstacks06/SureOTA/actions/workflows/pruebas.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-> **Versión 0.1.0, sin probar en placas reales.** El motor tiene pruebas automáticas, el regreso automático se probó en el emulador de Espressif (ESP32) y los ejemplos compilan. Antes de usarla en equipos que no puedas alcanzar con un cable, completa la [lista de pruebas en placa](docs/PRUEBAS_EN_PLACA.md).
+Arduino library for updating devices over the internet without the fear of bricking them. A device only installs what **you signed** and, if it is an ESP32 and the new version fails, it **goes back to the previous one by itself**.
 
-## Cómo funciona
+> **Early release, not yet tested on physical boards.** The engine has automated tests, automatic rollback was tested in Espressif's emulator (ESP32), and the examples compile. Before using it on devices you cannot reach with a cable, complete the [on-board test list](docs/en/BOARD_TESTS.md).
 
-![Tú firmas en tu computadora, el servidor solo guarda archivos y el equipo comprueba la firma antes de instalar](docs/img/flujo.svg)
+## How it works
 
-La versión nueva entra **a prueba** (ESP32). Si no demuestra que funciona, el equipo vuelve a la anterior:
+![You sign on your computer, the server only stores files, and the device checks the signature before installing](docs/en/img/flujo.svg)
 
-![La versión nueva se confirma si funciona 30 segundos seguidos; si falla, regresa a la anterior y a la tercera falla se bloquea](docs/img/prueba.svg)
+The new version starts **on trial** (ESP32). If it does not prove that it works, the device returns to the previous one:
 
-## Qué incluye
+![The new version is confirmed after working for 30 seconds in a row; if it fails, the device goes back, and the third failure blocks that version](docs/en/img/prueba.svg)
 
-- **Firma obligatoria** (ECDSA P-256), comprobada *antes* de borrar la flash.
-- **Regreso automático** en ESP32, y bloqueo de una versión que falla 3 veces.
-- **Despliegue por porcentaje:** 10 % hoy, 100 % mañana, sin volver a firmar.
-- **Canales** (`estable`, `beta`…), varios productos y placas en un mismo manifiesto.
-- **Descargas que se reanudan** tras un corte.
-- **Cambio de llave** sin perder equipos, y opción de exigir varias firmas.
-- **Cualquier medio:** HTTP(S) incluido; con unas líneas, también SD, MQTT o BLE.
-- **No interrumpe:** tú decides cuándo se puede instalar y reiniciar.
-- **Sin servidor especial:** se publica una carpeta de archivos.
+## What you get
 
-## Empezar
+- **Mandatory signatures** (ECDSA P-256), checked *before* erasing flash.
+- **Automatic rollback** on ESP32, and blocking of a version that fails 3 times.
+- **Percentage rollout:** 10% today, 100% tomorrow, without signing again.
+- **Channels** (`estable`, `beta`…), several products and boards in one manifest.
+- **Downloads that resume** after a dropped connection.
+- **Key rotation** without losing devices, and optional multiple signatures.
+- **Any transport:** HTTP(S) included; SD, MQTT or BLE with a few lines.
+- **No interruptions:** you decide when it may install and restart.
+- **No special server:** you publish a folder of files.
 
-Necesitas Python 3.8+ y `openssl`. La [guía paso a paso](docs/GUIA.md) lleva de cero a tu primera actualización.
+## Getting started
+
+You need Python 3.8+ and `openssl`. The [step-by-step guide](docs/en/GUIDE.md) takes you from zero to your first update.
 
 ```ini
 ; platformio.ini
@@ -36,97 +38,102 @@ lib_deps = https://github.com/flashstacks06/SureOTA.git#v0.1.0
 ```
 
 ```bash
-python3 tools/sureota.py crear-llave mi-producto --salida src/ota_llave.h
+python3 tools/sureota.py crear-llave my-product --salida src/ota_key.h   # create a key
 ```
 
 ```cpp
 #include <SureOTA.h>
-#include "ota_llave.h"
+#include "ota_key.h"
 
 SureOTA ota;
 
 void setup() {
-  // ... conecta el Wi-Fi ...
+  // ... connect to Wi-Fi ...
   SureOTAConfig c;
-  c.identity = SUREOTA_ID("mi-producto", "placa-v1", "1.0.0");
-  c.keys = {OTA_LLAVE_MI_PRODUCTO};
-  c.manifestUrl = "https://ejemplo.com/ota/manifest.json";
-  c.caCert = CERTIFICADO_RAIZ;
+  c.identity = SUREOTA_ID("my-product", "board-v1", "1.0.0");
+  c.keys = {OTA_LLAVE_MY_PRODUCT};
+  c.manifestUrl = "https://example.com/ota/manifest.json";
+  c.caCert = ROOT_CERTIFICATE;
   ota.begin(c);
 }
 
 void loop() { ota.handle(); }
 ```
 
-Para publicar la siguiente versión, sube el número, compila y firma:
+To publish the next version, raise the number, compile and sign:
 
-![Salida de la herramienta: firma la versión 1.1.0 para el 10 % de los equipos, la verifica y sube el porcentaje a 100](docs/img/terminal.png)
+```bash
+python3 tools/sureota.py firmar firmware.bin --llave my-product --porcentaje 10   # sign, for 10% of devices
+python3 tools/sureota.py porcentaje 1.1.0 100                                     # later, for all of them
+```
 
-> **Guarda una copia de tu llave privada** (`~/.sureota`) fuera de la computadora. Sin ella no podrás volver a actualizar tus equipos por internet.
+> **The tool's commands, its messages and the error names are in Spanish.** The [reference](docs/en/REFERENCE.md#tool) translates every command and option, and [troubleshooting](docs/en/TROUBLESHOOTING.md) every error.
 
-## Compatibilidad
+> **Keep a copy of your private key** (`~/.sureota`) outside your computer. Without it you will not be able to update your devices over the internet again.
 
-«Compila» quiere decir que los ejemplos se compilaron para ese chip, no que se probaran en una placa.
+## Compatibility
+
+"Compiles" means the examples were built for that chip, not that they were tested on a board.
 
 | Chip | Arduino 2.0.17 | Arduino 3.3.13 | Arduino 4.0.0 |
 |---|---|---|---|
-| ESP32 | Compila y pasa en el emulador | Compila | Compila |
-| ESP32-S2, S3, C3 | Compila | Compila | Compila |
-| ESP32-C5, C6, P4 | No existe | Compila | Compila |
-| ESP32-H2 (sin Wi-Fi: requiere otra red) | No existe | Compila | Compila |
-| ESP32-S31 | No existe | No existe | Compila |
-| ESP32-C2, C61 | No existe | Sin compilar | Sin compilar |
-| ESP8266 (núcleo 3.1.2) | Compila, sin regreso automático | | |
+| ESP32 | Compiles and passes in the emulator | Compiles | Compiles |
+| ESP32-S2, S3, C3 | Compiles | Compiles | Compiles |
+| ESP32-C5, C6, P4 | Not available | Compiles | Compiles |
+| ESP32-H2 (no Wi-Fi: needs another network) | Not available | Compiles | Compiles |
+| ESP32-S31 | Not available | Not available | Compiles |
+| ESP32-C2, C61 | Not available | Not built | Not built |
+| ESP8266 (core 3.1.2) | Compiles, no automatic rollback | | |
 
-El PlatformIO oficial solo trae Arduino 2. Para los chips nuevos usa [pioarduino](https://github.com/pioarduino/platform-espressif32) o Arduino IDE.
+The official PlatformIO platform only ships Arduino 2. For newer chips use [pioarduino](https://github.com/pioarduino/platform-espressif32) or the Arduino IDE.
 
-![El ESP32 conserva la versión anterior en otra partición; el ESP8266 la reemplaza al reiniciar](docs/img/copias.svg)
+![The ESP32 keeps the previous version in another partition; the ESP8266 replaces it on restart](docs/en/img/copias.svg)
 
-**El ESP8266 no puede regresar solo.** Al reiniciar, copia la versión nueva encima de la anterior, así que no queda respaldo. La firma, la huella, el porcentaje y los canales funcionan igual, pero una versión firmada que no arranque solo se arregla por cable. Prueba más tiempo con pocos equipos. Además:
+**The ESP8266 cannot roll back by itself.** On restart it copies the new version over the old one, so there is no backup. Signature, hash, percentage and channels work the same, but a signed version that does not boot can only be fixed by cable. Test longer with few devices. Also:
 
-- Necesita la hora (`configTime`) para comprobar el certificado del servidor.
-- Guarda su estado en LittleFS: llama a `LittleFS.begin()` antes que a `ota.begin()`. SureOTA nunca lo formatea.
-- Con HTTPS usa alrededor de 30 KB de memoria libre durante la descarga (estimado, no medido).
-- El firmware nuevo debe caber en el espacio libre junto al actual.
+- It needs the time (`configTime`) to check the server's certificate.
+- It stores its state in LittleFS: call `LittleFS.begin()` before `ota.begin()`. SureOTA never formats it.
+- With HTTPS it uses around 30 KB of free memory during the download (estimated, not measured).
+- The new firmware must fit in the free space next to the current one.
 
-En todos los ESP32 hace falta una tabla de particiones con **dos** espacios de app (`ota_0` y `ota_1`). La mayoría de las predeterminadas los tiene; `huge_app` no.
+Every ESP32 needs a partition table with **two** app slots (`ota_0` and `ota_1`). Most default tables have them; `huge_app` does not.
 
-## Documentación
+## Documentation
 
 | | |
 |---|---|
-| [Guía paso a paso](docs/GUIA.md) | De cero a tu primera actualización |
-| [Publicar](docs/PUBLICAR.md) | Dónde subir los archivos, porcentajes, canales, retirar una versión |
-| [Prueba y regreso](docs/REGRESO.md) | Cómo decide si la versión nueva funciona |
-| [Recetas](docs/RECETAS.md) | SD, MQTT, BLE, portal local, cambio de llave, archivos, watchdog |
-| [Referencia](docs/REFERENCIA.md) | Opciones, métodos, eventos y errores |
-| [Problemas comunes](docs/PROBLEMAS.md) | Qué hacer con cada error |
-| [Seguridad](docs/SEGURIDAD.md) | Contra qué protege y contra qué no |
-| [Formato del manifiesto](docs/FORMATO.md) | Para hacer tus propias herramientas |
-| [Pruebas en placa](docs/PRUEBAS_EN_PLACA.md) | Lista antes de vender equipos |
-| [Contribuir](CONTRIBUTING.md) | Correr las pruebas y agregar plataformas |
+| [Step-by-step guide](docs/en/GUIDE.md) | From zero to your first update |
+| [Publishing](docs/en/PUBLISHING.md) | Where to upload, percentages, channels, withdrawing a version |
+| [Trial and rollback](docs/en/ROLLBACK.md) | How it decides whether the new version works |
+| [Recipes](docs/en/RECIPES.md) | SD, MQTT, BLE, local portal, key rotation, file images, watchdog |
+| [Reference](docs/en/REFERENCE.md) | Options, methods, events and the tool |
+| [Troubleshooting](docs/en/TROUBLESHOOTING.md) | What to do about each error |
+| [Security](docs/en/SECURITY.md) | What it protects against and what it does not |
+| [Manifest format](docs/en/FORMAT.md) | For building your own tools |
+| [On-board tests](docs/en/BOARD_TESTS.md) | Checklist before selling devices |
+| [Contributing](docs/en/CONTRIBUTING.md) | Running the tests and adding platforms |
 
-Ejemplos: [`Minimo`](examples/Minimo/Minimo.ino), [`Completo`](examples/Completo/Completo.ino), [`PortalLocal`](examples/PortalLocal/PortalLocal.ino) y [`ConPanel`](examples/ConPanel/ConPanel.ino).
+Examples (comments in Spanish): [`Minimo`](examples/Minimo/Minimo.ino) (minimal), [`Completo`](examples/Completo/Completo.ino) (full), [`PortalLocal`](examples/PortalLocal/PortalLocal.ino) (local portal) and [`ConPanel`](examples/ConPanel/ConPanel.ino) (with panel).
 
-## Otras opciones que conviene conocer
+## Other options worth knowing
 
-Revisado en diciembre de 2026, según su propia documentación:
+Checked in December 2026, according to their own documentation:
 
-| | SureOTA | [esp32FOTA](https://github.com/chrisjoyce911/esp32FOTA) | [ESP32-OTA-Pull](https://github.com/mikalhart/ESP32-OTA-Pull) | [ElegantOTA](https://github.com/ayushsharma82/ElegantOTA) (gratuita) |
+| | SureOTA | [esp32FOTA](https://github.com/chrisjoyce911/esp32FOTA) | [ESP32-OTA-Pull](https://github.com/mikalhart/ESP32-OTA-Pull) | [ElegantOTA](https://github.com/ayushsharma82/ElegantOTA) (free) |
 |---|---|---|---|---|
-| Firma del firmware | Obligatoria | Opcional | No la menciona | No (MD5) |
-| Regreso automático administrado | Sí (ESP32) | No lo menciona | No lo menciona | No lo menciona |
-| Porcentaje de equipos | Sí | No lo menciona | No; por MAC | No |
-| Imagen de archivos | Sí | Sí | No la menciona | Sí |
-| Firmware comprimido | No | Sí | No lo menciona | No lo menciona |
-| Página web lista | Ejemplo sencillo | Sí | No | Sí, más completa |
-| RP2040 / RP2350 | No | No | No | Sí |
-| Tiempo en uso | Nueva | Años | Años | Años |
+| Firmware signature | Mandatory | Optional | Not mentioned | No (MD5) |
+| Managed automatic rollback | Yes (ESP32) | Not mentioned | Not mentioned | Not mentioned |
+| Percentage of devices | Yes | Not mentioned | No; by MAC | No |
+| File system image | Yes | Yes | Not mentioned | Yes |
+| Compressed firmware | No | Yes | Not mentioned | Not mentioned |
+| Ready-made web page | Simple example | Yes | No | Yes, more complete |
+| RP2040 / RP2350 | No | No | No | Yes |
+| Time in use | New | Years | Years | Years |
 
-Si solo quieres una página para subir un `.bin` en tu mesa, ElegantOTA es mejor opción.
+If you only want a page to upload a `.bin` at your desk, ElegantOTA is a better choice.
 
-**Lo que SureOTA no hace:** actualizaciones diferenciales, firmware comprimido, cifrado del `.bin`, ni transportes MQTT/BLE ya hechos. El panel con el estado de todos los equipos es un proyecto aparte: SureOTA-Panel.
+**What SureOTA does not do:** differential updates, compressed firmware, `.bin` encryption, or ready-made MQTT/BLE transports. The panel showing the state of every device is a separate project: SureOTA-Panel.
 
-## Licencia
+## License
 
 [MIT](LICENSE)
