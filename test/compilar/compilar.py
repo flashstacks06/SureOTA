@@ -14,11 +14,11 @@ RAIZ = AQUI.parent.parent
 
 def llave():
     """Llave desechable solo para poder compilar."""
-    h = AQUI / "ota_llave.h"
+    h = AQUI / "ota_key.h"
     if not h.exists():
         pem = subprocess.run("openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl pkey -pubout", shell=True,
                              check=True, capture_output=True, text=True).stdout
-        h.write_text(f'#pragma once\nstatic const char OTA_LLAVE_MI_PRODUCTO[] = R"PEM({pem})PEM";\n')
+        h.write_text(f'#pragma once\nstatic const char OTA_KEY_MI_PRODUCTO[] = R"PEM({pem})PEM";\n')
 
 
 def revisar(env):

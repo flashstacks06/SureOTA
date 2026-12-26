@@ -6,7 +6,7 @@
 #else
 #include <WiFi.h>
 #endif
-#include "ota_llave.h"
+#include "ota_key.h"
 
 static const char* RAIZ = nullptr;  // certificado raíz de tu servidor (PEM)
 
@@ -38,7 +38,7 @@ void setup() {
 
   SureOTAConfig c;
   c.identity = SUREOTA_ID("mi-producto", "placa-v1", "1.0.0");
-  c.keys = {OTA_LLAVE_MI_PRODUCTO};  // hasta 4: agrega aquí la siguiente para cambiar de llave
+  c.keys = {OTA_KEY_MI_PRODUCTO};  // hasta 4: agrega aquí la siguiente para cambiar de llave
   c.manifestUrl = "https://ejemplo.com/ota/manifest.json";
   c.caCert = RAIZ;
   c.headers = {{"Authorization", "Bearer TOKEN_DEL_EQUIPO"}};

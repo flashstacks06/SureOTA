@@ -21,7 +21,7 @@ The new version starts **on trial** (ESP32). If it does not prove that it works,
 - **Mandatory signatures** (ECDSA P-256), checked *before* erasing flash.
 - **Automatic rollback** on ESP32, and blocking of a version that fails 3 times.
 - **Percentage rollout:** 10% today, 100% tomorrow, without signing again.
-- **Channels** (`estable`, `beta`…), several products and boards in one manifest.
+- **Channels** (`stable`, `beta`…), several products and boards in one manifest.
 - **Downloads that resume** after a dropped connection.
 - **Key rotation** without losing devices, and optional multiple signatures.
 - **Any transport:** HTTP(S) included; SD, MQTT or BLE with a few lines.
@@ -34,11 +34,11 @@ You need Python 3.8+ and `openssl`. The [step-by-step guide](docs/en/GUIDE.md) t
 
 ```ini
 ; platformio.ini
-lib_deps = https://github.com/flashstacks06/SureOTA.git#v0.1.0
+lib_deps = https://github.com/flashstacks06/SureOTA.git#v0.2.0
 ```
 
 ```bash
-python3 tools/sureota.py crear-llave my-product --salida src/ota_key.h   # create a key
+python3 tools/sureota.py create-key my-product --out src/ota_key.h
 ```
 
 ```cpp
@@ -51,7 +51,7 @@ void setup() {
   // ... connect to Wi-Fi ...
   SureOTAConfig c;
   c.identity = SUREOTA_ID("my-product", "board-v1", "1.0.0");
-  c.keys = {OTA_LLAVE_MY_PRODUCT};
+  c.keys = {OTA_KEY_MY_PRODUCT};
   c.manifestUrl = "https://example.com/ota/manifest.json";
   c.caCert = ROOT_CERTIFICATE;
   ota.begin(c);
@@ -63,11 +63,9 @@ void loop() { ota.handle(); }
 To publish the next version, raise the number, compile and sign:
 
 ```bash
-python3 tools/sureota.py firmar firmware.bin --llave my-product --porcentaje 10   # sign, for 10% of devices
-python3 tools/sureota.py porcentaje 1.1.0 100                                     # later, for all of them
+python3 tools/sureota.py sign firmware.bin --key my-product --rollout 10   # for 10% of devices
+python3 tools/sureota.py rollout 1.1.0 100                                    # later, for all of them
 ```
-
-> **The tool's commands, its messages and the error names are in Spanish.** The [reference](docs/en/REFERENCE.md#tool) translates every command and option, and [troubleshooting](docs/en/TROUBLESHOOTING.md) every error.
 
 > **Keep a copy of your private key** (`~/.sureota`) outside your computer. Without it you will not be able to update your devices over the internet again.
 

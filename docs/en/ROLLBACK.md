@@ -38,7 +38,7 @@ CONFIRMED
 
 ## Blocked versions
 
-After `maxAttempts` failures (3), the device rejects that version **and every version before it** with `version_bloqueada`. Publish the fix with a higher number. To allow it again on one device, call `forgetFailures()`.
+After `maxAttempts` failures (3), the device rejects that version **and every version before it** with `version_blocked`. Publish the fix with a higher number. To allow it again on one device, call `forgetFailures()`.
 
 ## What to put in `healthy()`
 

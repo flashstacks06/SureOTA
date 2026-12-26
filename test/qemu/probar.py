@@ -67,16 +67,16 @@ def main():
         sys.exit(f"{QEMU} no emula el ESP32. Usa el de Espressif:\n{__doc__}")
     with tempfile.TemporaryDirectory() as d:
         t = Path(d)
-        amb = {**os.environ, "SUREOTA_LLAVES": str(t / "k"), "SUREOTA_CLAVE": "solo-para-pruebas"}
+        amb = {**os.environ, "SUREOTA_KEYS": str(t / "k"), "SUREOTA_PASSWORD": "solo-para-pruebas"}
         cli = lambda *a: subprocess.run([sys.executable, str(CLI), *map(str, a)], check=True, env=amb, stdout=subprocess.DEVNULL)
-        cli("crear-llave", "k")
+        cli("create-key", "k")
         publica = (t / "k" / "k.pub.pem").read_text()
         base = compilar("1.0.0", 0, publica)
         casos = {}
         for nombre, modo in (("buena", 0), ("revienta", 1), ("trabada", 2), ("enferma", 3), ("mal_configurada", 4)):
             nuevo = compilar("1.1.0", modo, publica)
             (t / f"{nombre}.bin").write_bytes(nuevo)
-            cli("firmar", t / f"{nombre}.bin", "--llave", "k", "--publicar", t / nombre)
+            cli("sign", t / f"{nombre}.bin", "--key", "k", "--dir", t / nombre)
             casos[nombre] = flash(base, (t / nombre / "manifest.json").read_bytes(), nuevo)
         malo = bytearray(casos["buena"])
         malo[ARCHIVOS + 300000] ^= 1
@@ -92,16 +92,16 @@ def main():
             elif nombre == "alterada":
                 a, todo = correr(ruta, "^INSTALAR")
                 b, _ = correr(ruta, "^ARRANQUE")
-                ok = a[-1] == "INSTALAR huella" and b == ["ARRANQUE 1.0.0 prueba=0 inicio=ok"]
+                ok = a[-1] == "INSTALAR hash_mismatch" and b == ["ARRANQUE 1.0.0 prueba=0 inicio=ok"]
             elif nombre == "corte":
                 a, todo = correr(ruta, "^ARRANQUE 1.1.0")  # se va la luz antes de confirmarse
                 b, _ = correr(ruta, "^CONFIRMADA")
                 ok = a[-1].startswith("ARRANQUE 1.1.0 prueba=1") and b[:2] == ["ARRANQUE 1.0.0 prueba=0 inicio=ok", "REGRESO"] and b[-1] == "CONFIRMADA"
             else:
-                a, todo = correr(ruta, "^OFERTA version_bloqueada")
+                a, todo = correr(ruta, "^OFERTA version_blocked")
                 b = []
                 ok = (sum(x.startswith("ARRANQUE 1.1.0") for x in a) == 3 and a.count("REGRESO") == 3 and
-                      a[-1] == "OFERTA version_bloqueada" and "CONFIRMADA" not in a)
+                      a[-1] == "OFERTA version_blocked" and "CONFIRMADA" not in a)
             return nombre, ok, a + ["(corte de luz)"] + b, todo
 
         mal = 0

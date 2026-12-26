@@ -1,6 +1,6 @@
 # Publicar
 
-`firmar` prepara la carpeta `publicar/` con los `.bin` y `manifest.json`. Súbela a cualquier servidor de archivos. **Primero los `.bin` y al final el manifiesto**: si no, un equipo podría ver la versión antes de que exista el archivo.
+`sign` prepara la carpeta `publish/` con los `.bin` y `manifest.json`. Súbela a cualquier servidor de archivos. **Primero los `.bin` y al final el manifiesto**: si no, un equipo podría ver la versión antes de que exista el archivo.
 
 ## Dónde
 
@@ -25,7 +25,7 @@ Con esa misma orden de `curl`, los servidores de GitHub respondieron bien en dic
 SureOTA-Panel es un servidor aparte, con usuario y contraseña, que guarda las versiones y muestra qué placas están en línea. En lugar de copiar la carpeta:
 
 ```bash
-python3 tools/sureota.py subir --panel https://panel.ejemplo.com
+python3 tools/sureota.py upload --panel https://panel.ejemplo.com
 ```
 
 Pide un acceso de terminal, que se crea en la sección Cuenta del panel. Después, el porcentaje se cambia en el panel, no en tu carpeta. En la placa, usa el ejemplo `ConPanel`.
@@ -51,9 +51,9 @@ Puedes poner varios seguidos. Incluye uno de respaldo: si tu servidor cambia de 
 ## Poco a poco
 
 ```bash
-python3 tools/sureota.py firmar firmware.bin --llave mi-producto --porcentaje 5
-python3 tools/sureota.py porcentaje 1.1.0 25
-python3 tools/sureota.py porcentaje 1.1.0 100
+python3 tools/sureota.py sign firmware.bin --key mi-producto --rollout 5
+python3 tools/sureota.py rollout 1.1.0 25
+python3 tools/sureota.py rollout 1.1.0 100
 ```
 
 Sube `manifest.json` después de cada cambio. Al subir el porcentaje, los equipos que ya estaban dentro siguen dentro. En cada versión les toca primero a equipos distintos.
@@ -61,8 +61,8 @@ Sube `manifest.json` después de cada cambio. Al subir el porcentaje, los equipo
 ## Si algo sale mal
 
 ```bash
-python3 tools/sureota.py porcentaje 1.1.0 0    # frena; se puede reanudar
-python3 tools/sureota.py retirar 1.1.0         # deja de ofrecerla
+python3 tools/sureota.py rollout 1.1.0 0    # frena; se puede reanudar
+python3 tools/sureota.py withdraw 1.1.0         # deja de ofrecerla
 ```
 
 **Frena primero.** Un equipo que está probando la versión necesita encontrar en el manifiesto un paquete firmado para él. Con 0 % lo sigue encontrando; si retiras el único que había, regresa a la versión anterior.
@@ -71,8 +71,8 @@ Los equipos que ya la confirmaron se quedan con ella. Para arreglarlos, publica 
 
 ## Canales, placas y versiones intermedias
 
-- **Canales:** firma con `--canal beta` y pon `c.channel = "beta"` en tus equipos de prueba.
+- **Canales:** firma con `--channel beta` y pon `c.channel = "beta"` en tus equipos de prueba.
 - **Varias placas:** compila cada una con su nombre en `SUREOTA_ID` y fírmalas todas en la misma carpeta. Cada equipo toma la suya.
-- **Versión intermedia:** `--desde 1.5.0` solo la ofrece a equipos con 1.5.0 o más. Los demás pasan primero por otra que sí les toque, así que no la retires.
+- **Versión intermedia:** `--min-from 1.5.0` solo la ofrece a equipos con 1.5.0 o más. Los demás pasan primero por otra que sí les toque, así que no la retires.
 
 El manifiesto acepta unas 20 versiones en ESP32 y 5 en ESP8266. Retira las que ya no hagan falta.

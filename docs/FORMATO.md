@@ -7,7 +7,7 @@
     {
       "payload": "<base64 de los datos firmados>",
       "signatures": ["<base64 de una firma DER>"],
-      "url": "mi-producto-placa-v1-estable-firmware-1.1.0.bin",
+      "url": "mi-producto-placa-v1-stable-firmware-1.1.0.bin",
       "rollout": 100
     }
   ]
@@ -17,7 +17,7 @@
 `payload` es este JSON, en base64 estándar:
 
 ```json
-{"v":1, "product":"mi-producto", "hardware":"placa-v1", "channel":"estable", "version":"1.1.0",
+{"v":1, "product":"mi-producto", "hardware":"placa-v1", "channel":"stable", "version":"1.1.0",
  "image":"firmware", "size":912345, "sha256":"<64 hex en minúsculas>", "min_from":"1.0.0", "notes":"..."}
 ```
 

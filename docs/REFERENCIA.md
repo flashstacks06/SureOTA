@@ -9,7 +9,7 @@
 | `manifestUrl`, `caCert`, `headers` | — | Las cabeceras solo se mandan al servidor del manifiesto, nunca a otro |
 | `allowInsecure` | no | Permite `http://` o no comprobar el certificado. La firma se exige igual |
 | `httpTimeoutMs`, `tlsRxBuffer` | 15 s, 16384 | El segundo, solo en ESP8266 |
-| `channel` | `estable` | Canal que sigue el equipo |
+| `channel` | `stable` | Canal que sigue el equipo |
 | `deviceId` | MAC | Con él se reparte el porcentaje |
 | `checkEveryMs`, `firstCheckMs`, `jitterPercent` | 6 h, 15 s, 10 % | Cuándo revisar. 0 en el primero = solo con `check()` |
 | `autoInstall`, `autoReboot` | sí, sí | Apágalas para pedir permiso al usuario |
@@ -83,12 +83,14 @@ Los errores y su solución están en [Problemas comunes](PROBLEMAS.md).
 
 | Orden | Qué hace |
 |---|---|
-| `crear-llave NOMBRE [--salida archivo.h]` | Crea una llave en `~/.sureota` |
-| `firmar ARCHIVO --llave NOMBRE` | Firma y agrega al manifiesto. `--canal`, `--porcentaje`, `--notas`, `--desde`, `--url-base`, `--archivos` |
-| `porcentaje VERSION N` | Cambia a cuántos equipos les toca |
-| `retirar VERSION` | Deja de ofrecer una versión |
-| `verificar --publica llave.pub.pem` | Comprueba firmas y archivos de la carpeta |
-| `subir --panel URL` | Sube a SureOTA-Panel lo que falte. `--version`, `--producto`, `--hardware`, `--canal`. `SUREOTA_ACCESO` da el acceso sin preguntarlo |
-| `servir [--red]` | Servidor de prueba |
+| `create-key NOMBRE [--out archivo.h]` | Crea una llave en `~/.sureota` |
+| `sign ARCHIVO --key NOMBRE` | Firma y agrega al manifiesto. `--channel`, `--rollout`, `--notes`, `--min-from`, `--url-base`, `--fs` |
+| `rollout VERSION N` | Cambia a cuántos equipos les toca |
+| `withdraw VERSION` | Deja de ofrecer una versión |
+| `verify --public-key llave.pub.pem` | Comprueba firmas y archivos de la carpeta |
+| `upload --panel URL` | Sube a SureOTA-Panel lo que falte. `--version`, `--product`, `--hardware`, `--channel`. `SUREOTA_TOKEN` da el acceso sin preguntarlo |
+| `serve [--lan]` | Servidor de prueba |
 
-Todas menos `crear-llave` trabajan en la carpeta `publicar/`; se cambia con `--publicar`. `SUREOTA_LLAVES` cambia la carpeta de llaves y `SUREOTA_CLAVE` da la contraseña sin preguntarla (solo para pruebas automáticas).
+Todas menos `create-key` trabajan en la carpeta `publish/`; se cambia con `--dir`. `SUREOTA_KEYS` cambia la carpeta de llaves y `SUREOTA_PASSWORD` da la contraseña sin preguntarla (solo para pruebas automáticas).
+
+Los nombres en español de la 0.1.0 (`firmar`, `--llave`, `SUREOTA_CLAVE`…) siguen funcionando.

@@ -9,6 +9,6 @@ __pycache__/
 publicar/
 *.bin
 .DS_Store
-test/compilar/ota_llave.h
-examples/*/ota_llave.h
+test/compilar/ota_key.h
+examples/*/ota_key.h
 test/qemu/src/variante.h

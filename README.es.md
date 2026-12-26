@@ -21,7 +21,7 @@ La versión nueva entra **a prueba** (ESP32). Si no demuestra que funciona, el e
 - **Firma obligatoria** (ECDSA P-256), comprobada *antes* de borrar la flash.
 - **Regreso automático** en ESP32, y bloqueo de una versión que falla 3 veces.
 - **Despliegue por porcentaje:** 10 % hoy, 100 % mañana, sin volver a firmar.
-- **Canales** (`estable`, `beta`…), varios productos y placas en un mismo manifiesto.
+- **Canales** (`stable`, `beta`…), varios productos y placas en un mismo manifiesto.
 - **Descargas que se reanudan** tras un corte.
 - **Cambio de llave** sin perder equipos, y opción de exigir varias firmas.
 - **Cualquier medio:** HTTP(S) incluido; con unas líneas, también SD, MQTT o BLE.
@@ -34,16 +34,16 @@ Necesitas Python 3.8+ y `openssl`. La [guía paso a paso](docs/GUIA.md) lleva de
 
 ```ini
 ; platformio.ini
-lib_deps = https://github.com/flashstacks06/SureOTA.git#v0.1.0
+lib_deps = https://github.com/flashstacks06/SureOTA.git#v0.2.0
 ```
 
 ```bash
-python3 tools/sureota.py crear-llave mi-producto --salida src/ota_llave.h
+python3 tools/sureota.py create-key mi-producto --out src/ota_key.h
 ```
 
 ```cpp
 #include <SureOTA.h>
-#include "ota_llave.h"
+#include "ota_key.h"
 
 SureOTA ota;
 
@@ -51,7 +51,7 @@ void setup() {
   // ... conecta el Wi-Fi ...
   SureOTAConfig c;
   c.identity = SUREOTA_ID("mi-producto", "placa-v1", "1.0.0");
-  c.keys = {OTA_LLAVE_MI_PRODUCTO};
+  c.keys = {OTA_KEY_MI_PRODUCTO};
   c.manifestUrl = "https://ejemplo.com/ota/manifest.json";
   c.caCert = CERTIFICADO_RAIZ;
   ota.begin(c);

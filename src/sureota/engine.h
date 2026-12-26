@@ -83,7 +83,7 @@ struct Config {
   uint8_t minSignatures = 1;       // cuántas llaves DISTINTAS deben haber firmado
 
   std::string manifestUrl;         // vacío: solo se usa con offer()
-  std::string channel = "estable";
+  std::string channel = "stable";
   std::string deviceId;            // vacío: el de la plataforma
 #if defined(ESP8266)
   uint32_t maxManifestBytes = 4096;  // tiene poca memoria

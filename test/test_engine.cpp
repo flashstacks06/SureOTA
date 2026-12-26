@@ -272,7 +272,7 @@ static void testTrial() {
       b.begin();
       e = b.e.offer(m.data(), m.size(), URL);
       if (e != Error::Ok) break;
-      b.s.files["https://x.test/ota/prod-hw1-estable-firmware-1.2.0.bin"] = slurp("d/prod-hw1-estable-firmware-1.2.0.bin");
+      b.s.files["https://x.test/ota/prod-hw1-stable-firmware-1.2.0.bin"] = slurp("d/prod-hw1-stable-firmware-1.2.0.bin");
       SAME(b.e.install(), Error::Ok);
       installs++;
       st = b.p.saved;
@@ -292,7 +292,7 @@ static void testTrial() {
 }
 
 static void testFilesystemAndSchedule() {
-  { Rig r; std::string m = slurp("caso_archivos.json"); r.s.files[URL] = m; r.s.files["https://x.test/ota/prod-hw1-estable-filesystem-2.0.0.bin"] = slurp("fs.bin");
+  { Rig r; std::string m = slurp("caso_archivos.json"); r.s.files[URL] = m; r.s.files["https://x.test/ota/prod-hw1-stable-filesystem-2.0.0.bin"] = slurp("fs.bin");
     r.c.allowFilesystem = true; r.begin(); SAME(r.e.check(), Error::Ok); CHECK(r.e.package().image == Image::Filesystem); SAME(r.e.install(), Error::Ok);
     CHECK(!r.e.rebootPending()); SAME(r.e.check(), Error::UpToDate); Rig b; b.p.saved = r.p.saved; b.s.files[URL] = m; b.c.allowFilesystem = true; b.begin(); SAME(b.e.check(), Error::UpToDate); }
   { Rig r; r.s.files[URL] = slurp("caso_archivos.json"); r.c.allowFilesystem = true; r.p.failSave = true; r.p.rollback = false; r.begin(); r.e.check(); SAME(r.e.beginWrite(), Error::Storage); CHECK(!r.f.begins); }
@@ -329,16 +329,16 @@ static void testReporter() {
     CHECK(l.bodies.size() == 1 && l.url == "https://panel.test/api/avisos" && l.code == "abc" && l.secrets[0].size() == 64 && l.stored == l.secrets[0]);
     CHECK(has(l.bodies[0], "\"version\":\"1.0.0\"") && has(l.bodies[0], "\"events\":[]"));
     for (int i = 0; i < 60 && !r.p.restarts; i++) { r.p.now += 1000; r.e.handle(); if (!r.p.restarts) rep.handle(); }
-    CHECK(r.p.restarts && r.saw(Event::Installed) && has(l.bodies.back(), "\"event\":\"instalada\"") && has(l.bodies.back(), "1.1.0"));
+    CHECK(r.p.restarts && r.saw(Event::Installed) && has(l.bodies.back(), "\"event\":\"installed\"") && has(l.bodies.back(), "1.1.0"));
     Reporter again(r.e, l); again.begin(cfg()); CHECK(l.stored == l.secrets[0]); }
   // Regresó y el panel no contesta: el aviso no se pierde y las actualizaciones siguen.
   { Rig a; a.begin(); a.e.check(); a.e.install(); Rig r; r.p.saved = a.p.saved; r.c.autoInstall = false; r.c.checkEveryMs = 0; FakeLink l(r.p); l.answer = 0; Reporter rep(r.e, l); r.begin(); rep.begin(cfg()); run(r, rep, 600000);
     size_t tries = l.bodies.size(); CHECK(tries >= 3 && tries <= 8); SAME(r.e.check(), Error::Ok); l.answer = 200; run(r, rep, 400000);
-    CHECK(has(l.bodies.back(), "\"event\":\"regreso\"") && has(l.bodies.back(), "\"version\":\"1.1.0\"")); size_t n = l.bodies.size(); run(r, rep, 400000); CHECK(l.bodies.size() > n && !has(l.bodies.back(), "regreso")); }
+    CHECK(has(l.bodies.back(), "\"event\":\"reverted\"") && has(l.bodies.back(), "\"version\":\"1.1.0\"")); size_t n = l.bodies.size(); run(r, rep, 400000); CHECK(l.bodies.size() > n && !has(l.bodies.back(), "reverted")); }
   // Un panel caído no evita que la versión nueva se confirme.
   { Rig a; a.begin(); a.e.check(); a.e.install(); Rig r; r.p.saved = a.p.saved; r.p.pending = true; r.c.identity = "SUREOTA1|prod|hw1|1.1.0|"; FakeLink l(r.p); l.answer = 0; Reporter rep(r.e, l); r.begin(); rep.begin(cfg()); run(r, rep, 120000); CHECK(r.p.valid == 1); }
   // El mismo error repetido no llena la cola.
-  { Rig r; r.s.down = true; r.c.checkEveryMs = 60000; FakeLink l(r.p); l.answer = 500; Reporter rep(r.e, l); r.begin(); rep.begin(cfg()); run(r, rep, 3600000); const std::string& b = l.bodies.back(); CHECK(has(b, "\"error\":\"conexion\"") && b.find("conexion") == b.rfind("conexion")); }
+  { Rig r; r.s.down = true; r.c.checkEveryMs = 60000; FakeLink l(r.p); l.answer = 500; Reporter rep(r.e, l); r.begin(); rep.begin(cfg()); run(r, rep, 3600000); const std::string& b = l.bodies.back(); CHECK(has(b, "\"error\":\"connection\"") && b.find("connection") == b.rfind("connection")); }
 }
 
 int main(int argc, char** argv) {
@@ -346,7 +346,7 @@ int main(int argc, char** argv) {
   dir = argv[1];
   k1 = slurp("uno.pub.pem"); k2 = slurp("dos.pub.pem"); k3 = slurp("tres.pub.pem");
   good = slurp("caso_bueno.json"); bin = slurp("nuevo.bin");
-  binUrl = "https://x.test/ota/prod-hw1-estable-firmware-1.1.0.bin";
+  binUrl = "https://x.test/ota/prod-hw1-stable-firmware-1.1.0.bin";
   testUtil(); testConfig(); testCases(); testDownload(); testPush(); testTrial(); testFilesystemAndSchedule(); testReporter();
   printf("%d comprobaciones, %d fallas\n", checks, fails);
   return fails ? 1 : 0;

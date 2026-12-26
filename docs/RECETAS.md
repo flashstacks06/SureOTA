@@ -67,7 +67,7 @@ Sin `manifestUrl`, define `healthy()` o llama a `confirm()`: si no, la versión 
 
 | Bien firmada | Alterada o de otra llave |
 |---|---|
-| ![Portal: «Instalada. El equipo se reinicia.»](img/portal-instalada.png) | ![Portal: «No se instaló: firma_invalida»](img/portal-rechazada.png) |
+| ![Portal: «Instalada. El equipo se reinicia.»](img/portal-instalada.png) | ![Portal: «No se instaló: bad_signature»](img/portal-rechazada.png) |
 
 *Es la página del ejemplo abierta en una computadora, con respuestas simuladas; no es una captura desde una placa.*
 
@@ -82,7 +82,7 @@ Va por `http://`, así que la contraseña viaja sin cifrar: úsalo solo en redes
 Los equipos que se salten el paso 1 solo se podrán actualizar por cable. Si no puedes esperar, publica la versión que solo confía en la nueva con las dos firmas:
 
 ```bash
-python3 tools/sureota.py firmar firmware.bin --llave vieja --llave nueva --llave-saliente
+python3 tools/sureota.py sign firmware.bin --key vieja --key nueva --outgoing-key
 ```
 
 ## Exigir dos firmas
@@ -94,7 +94,7 @@ c.keys = {LLAVE_ANA, LLAVE_LUIS};
 c.minSignatures = 2;
 ```
 
-`firmar` necesita las dos llaves en la misma computadora: `--llave ana --llave luis`.
+`sign` necesita las dos llaves en la misma computadora: `--key ana --key luis`.
 
 ## Archivos (LittleFS o SPIFFS)
 
@@ -109,8 +109,8 @@ c.onEvent = [](sureota::Event e, sureota::Error) {
 
 ```bash
 pio run -t buildfs
-python3 tools/sureota.py firmar .pio/build/mi_placa/littlefs.bin --archivos \
-  --producto mi-producto --hardware placa-v1 --version 1.0.0 --llave mi-producto
+python3 tools/sureota.py sign .pio/build/mi_placa/littlefs.bin --fs \
+  --product mi-producto --hardware placa-v1 --version 1.0.0 --key mi-producto
 ```
 
-Llevan su propia versión. Usa `--desde` si necesitan cierto firmware. Vuelve a montarlos al terminar.
+Llevan su propia versión. Usa `--min-from` si necesitan cierto firmware. Vuelve a montarlos al terminar.

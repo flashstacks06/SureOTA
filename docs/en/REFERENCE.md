@@ -9,7 +9,7 @@
 | `manifestUrl`, `caCert`, `headers` | — | Headers are only sent to the manifest's server, never to another |
 | `allowInsecure` | no | Allows `http://` or not checking the certificate. The signature is still required |
 | `httpTimeoutMs`, `tlsRxBuffer` | 15 s, 16384 | The second one, ESP8266 only |
-| `channel` | `estable` | Channel the device follows |
+| `channel` | `stable` | Channel the device follows |
 | `deviceId` | MAC | Used to decide the percentage |
 | `checkEveryMs`, `firstCheckMs`, `jitterPercent` | 6 h, 15 s, 10% | When to check. 0 in the first one = only with `check()` |
 | `autoInstall`, `autoReboot` | yes, yes | Turn them off to ask the user for permission |
@@ -81,27 +81,29 @@ Errors and how to fix them are in [Troubleshooting](TROUBLESHOOTING.md).
 
 ## Tool
 
-`python3 tools/sureota.py COMMAND`. Commands and options are in Spanish:
+`python3 tools/sureota.py COMMAND`. Add `--help` for the full list of options.
 
 | Command | What it does |
 |---|---|
-| `crear-llave NAME [--salida file.h]` | **Create key** in `~/.sureota`; `--salida` writes the C++ header |
-| `firmar FILE --llave NAME` | **Sign** and add to the manifest |
-| `porcentaje VERSION N` | **Percentage** of devices that get it |
-| `retirar VERSION` | **Withdraw**: stop offering a version |
-| `verificar --publica key.pub.pem` | **Verify** the folder's signatures and files |
-| `subir --panel URL` | **Upload** what is missing to SureOTA-Panel (0.2.0). `--version`, `--producto`, `--hardware`, `--canal` |
-| `servir [--red]` | **Serve** for testing; `--red` makes it visible on your network, `--puerto` sets the port |
+| `create-key NAME [--out file.h]` | Creates a key in `~/.sureota`; `--out` writes the C++ header |
+| `sign FILE --key NAME` | Signs and adds to the manifest |
+| `rollout VERSION N` | Changes the percentage of devices that get it |
+| `withdraw VERSION` | Stops offering a version |
+| `verify --public-key key.pub.pem` | Checks the folder's signatures and files |
+| `upload --panel URL` | Uploads what is missing to SureOTA-Panel. `--version`, `--product`, `--hardware`, `--channel` |
+| `serve [--lan]` | Test server; `--lan` makes it visible on your network, `--port` sets the port |
 
-| Option of `firmar` | Meaning |
+| Option of `sign` | Meaning |
 |---|---|
-| `--llave` | Key to sign with. Can be repeated |
-| `--canal` | Channel |
-| `--porcentaje` | Percentage of devices |
-| `--notas` | Release notes |
-| `--desde` | Minimum version the device must have |
+| `--key` | Key to sign with. Can be repeated |
+| `--channel` | Channel |
+| `--rollout` | Percentage of devices |
+| `--notes` | Release notes |
+| `--min-from` | Minimum version the device must have |
 | `--url-base` | Where the `.bin` files are, if not next to the manifest |
-| `--archivos` | It is a file system image; needs `--producto`, `--hardware` and `--version` |
-| `--llave-saliente` | The new `.bin` no longer trusts one of the signing keys |
+| `--fs` | It is a file system image; needs `--product`, `--hardware` and `--version` |
+| `--outgoing-key` | The new `.bin` no longer trusts one of the signing keys |
 
-All except `crear-llave` work on the `publicar/` folder; change it with `--publicar`. The environment variable `SUREOTA_LLAVES` changes the key folder, `SUREOTA_CLAVE` gives the password without asking (only for automated tests) and `SUREOTA_ACCESO` gives the panel token.
+All except `create-key` work on the `publish/` folder; change it with `--dir`. The environment variable `SUREOTA_KEYS` changes the key folder, `SUREOTA_PASSWORD` gives the password without asking (only for automated tests) and `SUREOTA_TOKEN` gives the panel token.
+
+The Spanish names from 0.1.0 (`firmar`, `--llave`, `SUREOTA_CLAVE`…) still work.

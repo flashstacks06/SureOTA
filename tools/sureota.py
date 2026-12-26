@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""SureOTA: crea llaves, firma versiones y arma la carpeta que se publica. Solo necesita Python 3.8+ y openssl.
+"""SureOTA: creates keys, signs versions and builds the folder you publish. Needs only Python 3.8+ and openssl.
 
-  sureota.py crear-llave NOMBRE [--salida src/ota_llave.h]
-  sureota.py firmar FIRMWARE.bin --llave NOMBRE [--publicar publicar] [--porcentaje 100] ...
-  sureota.py firmar ARCHIVOS.bin --llave NOMBRE --archivos --producto P --hardware H --version 1.2.3
-  sureota.py porcentaje 1.2.3 25        cambia a cuántos equipos les toca (no pide la llave)
-  sureota.py retirar 1.2.3              deja de ofrecer una versión
-  sureota.py verificar --publica llave.pub.pem
-  sureota.py subir --panel https://...   sube a SureOTA-Panel lo que falte (acceso en SUREOTA_ACCESO)
-  sureota.py servir                     servidor de prueba en esta computadora
+  sureota.py create-key NAME [--out src/ota_key.h]
+  sureota.py sign FIRMWARE.bin --key NAME [--rollout 100] [--channel stable] [--dir publish] ...
+  sureota.py sign FILES.bin --key NAME --fs --product P --hardware H --version 1.2.3
+  sureota.py rollout 1.2.3 25           change the percentage of devices that get it (does not need the key)
+  sureota.py withdraw 1.2.3             stop offering a version
+  sureota.py verify --public-key key.pub.pem
+  sureota.py upload --panel https://... upload what is missing to SureOTA-Panel (token in SUREOTA_TOKEN)
+  sureota.py serve                      test server on this computer
 
-Las llaves privadas quedan en ~/.sureota, cifradas con contraseña. La contraseña la pide openssl: este programa no la ve.
+Private keys stay in ~/.sureota, encrypted with a password. openssl asks for the password: this program never sees it.
 """
 import argparse
 import base64
@@ -29,7 +29,15 @@ import urllib.request
 from pathlib import Path
 
 PREFIJO = b"sureota-v1\n"  # igual que SIGNATURE_PREFIX en src/sureota/crypto.h
-CARPETA = Path(os.environ.get("SUREOTA_LLAVES") or Path.home() / ".sureota")
+
+
+def entorno(nuevo, anterior):
+    """Nombre de la variable que está puesta; también valen los nombres en español de la 0.1.0."""
+    return next((n for n in (nuevo, anterior) if os.environ.get(n)), None)
+
+
+CLAVE = entorno("SUREOTA_PASSWORD", "SUREOTA_CLAVE")
+CARPETA = Path(os.environ.get(entorno("SUREOTA_KEYS", "SUREOTA_LLAVES") or "") or Path.home() / ".sureota")
 NOMBRE = re.compile(r"[A-Za-z0-9._-]{1,32}\Z")
 VERSION = re.compile(r"\d{1,5}\.\d{1,5}\.\d{1,5}\Z", re.A)
 IDENTIDAD = re.compile(rb"SUREOTA1\|([A-Za-z0-9._-]{1,32})\|([A-Za-z0-9._-]{1,32})\|(\d{1,5}\.\d{1,5}\.\d{1,5})\|")
@@ -43,15 +51,15 @@ def error(texto):
 def openssl(*args, **kw):
     programa = shutil.which("openssl")
     if not programa:
-        error("falta openssl.")
-    if os.environ.get("SUREOTA_CLAVE"):
+        error("openssl is missing.")
+    if CLAVE:
         kw.setdefault("stdin", subprocess.DEVNULL)  # openssl falla si la entrada es un socket (pasa en algunos CI)
     return subprocess.run([programa, *map(str, args)], **kw)
 
 
 def clave(opcion):
-    """Para automatizar: la contraseña puede venir en la variable SUREOTA_CLAVE."""
-    return [opcion, "env:SUREOTA_CLAVE"] if os.environ.get("SUREOTA_CLAVE") else []
+    """Para automatizar: la contraseña puede venir en la variable SUREOTA_PASSWORD."""
+    return [opcion, f"env:{CLAVE}"] if CLAVE else []
 
 
 def escribir(ruta, texto):
@@ -64,7 +72,7 @@ def escribir(ruta, texto):
 
 def rutas_llave(nombre):
     if not NOMBRE.match(nombre):
-        error(f"nombre de llave no válido: {nombre}")
+        error(f"invalid key name: {nombre}")
     return CARPETA / f"{nombre}.pem", CARPETA / f"{nombre}.pub.pem"
 
 
@@ -74,13 +82,13 @@ def crear_llave(a):
     privada, publica = rutas_llave(a.nombre)
     salida = Path(a.salida) if a.salida else None
     if salida and salida.exists():
-        error(f"{salida} ya existe. Cambiar la llave de equipos ya instalados los dejaría sin actualizaciones "
-              "(ver «Cambiar de llave» en el README).")
+        error(f"{salida} already exists. Changing the key of devices already in the field would leave them without updates "
+              "(see \"Rotate keys\" in docs/en/RECIPES.md).")
     if privada.exists():
-        error(f"{privada} ya existe.")
+        error(f"{privada} already exists.")
     CARPETA.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if not os.environ.get("SUREOTA_CLAVE"):
-        print("Elige una contraseña para la llave (no se ve al escribir).")
+    if not CLAVE:
+        print("Choose a password for the key (it is not shown as you type).")
     temporal = privada.with_suffix(".nueva")
     temporal.unlink(missing_ok=True)
     anterior = os.umask(0o077)
@@ -89,23 +97,23 @@ def crear_llave(a):
                     "ec_param_enc:named_curve", "-aes-256-cbc", *clave("-pass"), "-out", temporal)
         if r.returncode or not temporal.exists() or b"ENCRYPTED" not in temporal.read_bytes():
             temporal.unlink(missing_ok=True)
-            error("no se creó la llave.")
-        print("Escríbela otra vez para sacar la llave pública." if not clave("-pass") else "")
+            error("the key was not created.")
+        print("Type it again to extract the public key." if not clave("-pass") else "")
         r = openssl("pkey", "-in", temporal, *clave("-passin"), "-pubout", stdout=subprocess.PIPE)
         if r.returncode:
             temporal.unlink(missing_ok=True)
-            error("no se pudo leer la llave. Vuelve a intentarlo.")
+            error("could not read the key. Try again.")
     finally:
         os.umask(anterior)
     publica.write_bytes(r.stdout)
     temporal.rename(privada)
     if salida:
-        nombre = "OTA_LLAVE_" + re.sub(r"\W", "_", a.nombre).upper()
-        escribir(salida, "// Llave PÚBLICA: no es secreta. Los equipos solo aceptan versiones firmadas con su par privado.\n"
+        nombre = "OTA_KEY_" + re.sub(r"\W", "_", a.nombre).upper()
+        escribir(salida, "// PUBLIC key: not a secret. Devices only accept versions signed with its private pair.\n"
                          f'#pragma once\nstatic const char {nombre}[] = R"PEM({r.stdout.decode()})PEM";\n')
-        print(f"Pública en C++ ({nombre}): {salida}")
-    print(f"Privada: {privada}\nPública: {publica}\n"
-          "Guarda una copia de la privada fuera de esta computadora: si la pierdes, ya no podrás actualizar los equipos.")
+        print(f"Public, for C++ ({nombre}): {salida}")
+    print(f"Private: {privada}\nPublic: {publica}\n"
+          "Keep a copy of the private key outside this computer: if you lose it, you can no longer update your devices.")
 
 
 def firma_ok(publica, datos, firma):
@@ -120,17 +128,17 @@ def firma_ok(publica, datos, firma):
 def hacer_firma(nombre, datos):
     privada, publica = rutas_llave(nombre)
     if not privada.exists() or not publica.exists():
-        error(f"no existe la llave «{nombre}» en {CARPETA}.")
+        error(f"there is no key '{nombre}' in {CARPETA}.")
     with tempfile.TemporaryDirectory() as d:
         m, f = Path(d, "m"), Path(d, "f")
         m.write_bytes(PREFIJO + datos)
         if not clave("-passin"):
-            print(f"Contraseña de la llave «{nombre}»:")
+            print(f"Password for key '{nombre}':")
         if openssl("dgst", "-sha256", "-sign", privada, *clave("-passin"), "-out", f, m).returncode:
-            error("no se pudo firmar (¿contraseña equivocada?).")
+            error("could not sign (wrong password?).")
         firma = f.read_bytes()
     if not firma_ok(publica, datos, firma):
-        error("la firma no coincide con la llave pública guardada.")
+        error("the signature does not match the stored public key.")
     return base64.b64encode(firma).decode()
 
 
@@ -140,18 +148,18 @@ def leer_manifiesto(carpeta, obligatorio=True):
     ruta = Path(carpeta) / "manifest.json"
     if not ruta.exists():
         if obligatorio:
-            error(f"no existe {ruta}.")
+            error(f"{ruta} does not exist.")
         return {"sureota": 1, "packages": []}
     m = json.loads(ruta.read_text(encoding="utf-8"))
     if m.get("sureota") != 1:
-        error(f"{ruta} no es un manifiesto de SureOTA.")
+        error(f"{ruta} is not a SureOTA manifest.")
     return m
 
 
 def guardar_manifiesto(carpeta, m):
     texto = json.dumps(m, indent=1) + "\n"
     if len(texto) > MAX_MANIFIESTO:
-        error(f"el manifiesto mide {len(texto)} bytes y los equipos aceptan {MAX_MANIFIESTO}. Retira versiones viejas.")
+        error(f"the manifest is {len(texto)} bytes and devices accept {MAX_MANIFIESTO}. Withdraw old versions.")
     escribir(Path(carpeta) / "manifest.json", texto)
 
 
@@ -166,47 +174,47 @@ def destino(d):
 def porcentaje_ok(texto):
     n = int(texto)
     if not 0 <= n <= 100:
-        raise argparse.ArgumentTypeError("debe ir de 0 a 100")
+        raise argparse.ArgumentTypeError("must be between 0 and 100")
     return n
 
 
 def firmar(a):
     origen = Path(a.bin)
-    contenido = origen.read_bytes() if origen.is_file() else error(f"no existe {origen}.")
+    contenido = origen.read_bytes() if origen.is_file() else error(f"{origen} does not exist.")
     producto, hardware, version = a.producto, a.hardware, a.version
     if a.archivos:
         if not (producto and hardware and version):
-            error("con --archivos hacen falta --producto, --hardware y --version.")
+            error("--fs requires --product, --hardware and --version.")
     else:
         if contenido[:1] != b"\xe9":
-            error("no es un firmware de ESP32. Si son archivos (LittleFS/SPIFFS) usa --archivos.")
+            error("this is not ESP32/ESP8266 firmware. For a file system image (LittleFS/SPIFFS) use --fs.")
         ids = set(IDENTIDAD.findall(contenido))
         if len(ids) != 1:
-            error("el .bin debe tener una sola identidad. Usa SUREOTA_ID(...) en la configuración y compila de nuevo.")
+            error("the .bin must have a single identity. Use SUREOTA_ID(...) in the configuration and compile again.")
         leido = [x.decode() for x in ids.pop()]
         for pedido, real in zip((producto, hardware, version), leido):
             if pedido and pedido != real:
-                error(f"el .bin dice «{real}», no «{pedido}».")
+                error(f"the .bin says '{real}', not '{pedido}'.")
         producto, hardware, version = leido
         # Una versión sin la llave con la que se firma ya no podría recibir la siguiente.
         sin = [n for n in a.llave if "".join(rutas_llave(n)[1].read_text().split()).encode() not in b"".join(contenido.split())] \
             if all(rutas_llave(n)[1].exists() for n in a.llave) else []
         if len(sin) == len(a.llave) and sin:
-            error("el .bin no lleva dentro ninguna de las llaves con las que lo firmas: después de instalarlo no podría "
-                  "comprobar nada y se regresaría. Fírmalo también con una llave en la que confíe.")
+            error("the .bin does not contain any of the keys you are signing with: once installed it could not verify "
+                  "anything and would roll back. Also sign it with a key it trusts.")
         if sin and not a.llave_saliente:
-            error(f"el .bin no lleva dentro la llave pública «{', '.join(sin)}»: después de instalarlo rechazaría lo que "
-                  "firmes con ella. Si es a propósito (cambio de llave), agrega --llave-saliente.")
-    for nombre, valor, patron in (("producto", producto, NOMBRE), ("hardware", hardware, NOMBRE), ("canal", a.canal, NOMBRE),
-                                  ("versión", version, VERSION)):
+            error(f"the .bin does not contain the public key '{', '.join(sin)}': once installed it would reject whatever you "
+                  "sign with it. If this is intended (key rotation), add --outgoing-key.")
+    for nombre, valor, patron in (("product", producto, NOMBRE), ("hardware", hardware, NOMBRE), ("channel", a.canal, NOMBRE),
+                                  ("version", version, VERSION)):
         if not patron.match(valor):
-            error(f"{nombre} no válido: {valor}")
+            error(f"invalid {nombre}: {valor}")
     if a.desde and not VERSION.match(a.desde):
-        error(f"versión no válida: {a.desde}")
+        error(f"invalid version: {a.desde}")
     if len(a.notas.encode()) > 500:
-        error("las notas pueden medir hasta 500 bytes.")
+        error("notes can be up to 500 bytes.")
     if len(set(a.llave)) != len(a.llave) or len(a.llave) > 4:
-        error("usa de 1 a 4 llaves distintas.")
+        error("use 1 to 4 different keys.")
 
     d = {"v": 1, "product": producto, "hardware": hardware, "channel": a.canal, "version": version,
          "image": "filesystem" if a.archivos else "firmware", "size": len(contenido),
@@ -223,7 +231,7 @@ def firmar(a):
         if destino(previo) != destino(d):
             otros.append(p)
         elif previo["sha256"] != d["sha256"]:
-            error(f"la versión {version} ya se publicó con otro contenido. Sube el número de versión.")
+            error(f"version {version} was already published with different content. Raise the version number.")
     datos = json.dumps(d, separators=(",", ":"), ensure_ascii=False).encode()
     firmas = [hacer_firma(n, datos) for n in a.llave]
     archivo = f"{producto}-{hardware}-{a.canal}-{d['image']}-{version}.bin"
@@ -232,8 +240,8 @@ def firmar(a):
     m["packages"] = otros + [{"payload": base64.b64encode(datos).decode(), "signatures": firmas,
                               "url": (a.url_base.rstrip("/") + "/" if a.url_base else "") + archivo, "rollout": a.porcentaje}]
     guardar_manifiesto(carpeta, m)  # al final: nunca anuncia un .bin que todavía no está
-    print(f"Firmado {producto}/{hardware} {version} (canal {a.canal}, {a.porcentaje}% de los equipos).\n"
-          f"Sube la carpeta {carpeta}/ a tu servidor: primero los .bin y al final manifest.json.")
+    print(f"Signed {producto}/{hardware} {version} (channel {a.canal}, {a.porcentaje}% of devices).\n"
+          f"Upload the {carpeta}/ folder to your server: the .bin files first and manifest.json last.")
 
 
 def elegir(m, a):
@@ -241,7 +249,7 @@ def elegir(m, a):
         not quiere or datos_de(p)[k] == quiere
         for k, quiere in (("version", a.version), ("product", a.producto), ("hardware", a.hardware), ("channel", a.canal)))]
     if not elegidos:
-        error("ningún paquete coincide.")
+        error("no package matches.")
     return elegidos
 
 
@@ -257,10 +265,10 @@ def retirar(a):
     m = leer_manifiesto(a.publicar)
     fuera = elegir(m, a)
     for p in fuera:
-        print("Retirado: {}/{} {} {} {}".format(*destino(datos_de(p))))
+        print("Withdrawn: {}/{} {} {} {}".format(*destino(datos_de(p))))
     m["packages"] = [p for p in m["packages"] if p not in fuera]
     guardar_manifiesto(a.publicar, m)
-    print("Los .bin no se borraron.")
+    print("The .bin files were not deleted.")
 
 
 def verificar(a):
@@ -274,7 +282,7 @@ def verificar(a):
         contenido = archivo.read_bytes() if archivo.is_file() else b""
         ok = buenas == len(a.publica) and len(contenido) == d["size"] and hashlib.sha256(contenido).hexdigest() == d["sha256"]
         malos += not ok
-        print("OK  " if ok else "MAL ", "{}/{} {} {} {}".format(*destino(d)), f"{p.get('rollout', 100)}%")
+        print("OK  " if ok else "BAD ", "{}/{} {} {} {}".format(*destino(d)), f"{p.get('rollout', 100)}%")
     if malos or not m["packages"]:
         sys.exit(1)
 
@@ -287,8 +295,8 @@ class SinRedirigir(urllib.request.HTTPRedirectHandler):
 def subir(a):
     panel = a.panel.rstrip("/")
     if not re.match(r"https://|http://(localhost|127\.0\.0\.1)(:|$)", panel):
-        error("la dirección del panel debe ser https://")
-    acceso = os.environ.get("SUREOTA_ACCESO") or getpass.getpass("Acceso de terminal (se crea en el panel, en Cuenta): ")
+        error("the panel address must be https://")
+    acceso = os.environ.get(entorno("SUREOTA_TOKEN", "SUREOTA_ACCESO") or "") or getpass.getpass("Panel access token (created in the panel, under account): ")
     abrir = urllib.request.build_opener(SinRedirigir)
 
     def pedir(metodo, ruta, cuerpo, tipo):
@@ -301,23 +309,23 @@ def subir(a):
             try:
                 texto = json.loads(e.read())["error"]
             except (ValueError, KeyError, TypeError):
-                texto = f"el panel respondió {e.code}"
+                texto = f"the panel answered {e.code}"
             error(texto)
         except OSError as e:
-            error(f"no se pudo conectar con el panel: {e}")
+            error(f"could not connect to the panel: {e}")
 
     for p in elegir(leer_manifiesto(a.publicar), a):
         nombre = "{}/{} {} {} {}".format(*destino(datos_de(p)))
         archivo = Path(a.publicar) / p["url"].rsplit("/", 1)[-1]
         if not archivo.is_file():
-            error(f"falta {archivo}")
+            error(f"{archivo} is missing")
         r = pedir("POST", "/api/releases", json.dumps({k: p[k] for k in ("payload", "signatures", "rollout")}).encode(), "application/json")
         if r["ready"]:
-            print("Ya estaba:", nombre)
+            print("Already there:", nombre)
             continue
         pedir("PUT", f"/api/releases/{r['id']}/bin", archivo.read_bytes(), "application/octet-stream")
-        print("Subida:", nombre, f"{p['rollout']}%")
-    print("Desde ahora el porcentaje se cambia en el panel.")
+        print("Uploaded:", nombre, f"{p['rollout']}%")
+    print("From now on, change the percentage in the panel.")
 
 
 # ---- Servidor de prueba ----------------------------------------------------------------------------------------------
@@ -350,58 +358,84 @@ def servir(a):
     leer_manifiesto(a.publicar)
     host = "0.0.0.0" if a.red else "127.0.0.1"
     with http.server.ThreadingHTTPServer((host, a.puerto), lambda *x: Servidor(*x, directory=str(a.publicar))) as s:
-        print(f"http://{host}:{s.server_address[1]}/manifest.json  (solo para pruebas; Ctrl+C para terminar)", flush=True)
+        print(f"http://{host}:{s.server_address[1]}/manifest.json  (for testing only; Ctrl+C to stop)", flush=True)
         try:
             s.serve_forever()
         except KeyboardInterrupt:
             pass
 
 
+# Nombres en español de la 0.1.0. Siguen funcionando.
+ORDENES = {"crear-llave": "create-key", "firmar": "sign", "porcentaje": "rollout", "retirar": "withdraw", "verificar": "verify",
+           "subir": "upload", "servir": "serve"}
+OPCIONES = {"--salida": "--out", "--llave": "--key", "--archivos": "--fs", "--producto": "--product", "--canal": "--channel",
+            "--desde": "--min-from", "--notas": "--notes", "--porcentaje": "--rollout", "--llave-saliente": "--outgoing-key",
+            "--publicar": "--dir", "--publica": "--public-key", "--puerto": "--port", "--red": "--lan"}
+
+
+def en_ingles(args):
+    salida = [ORDENES.get(x, x) for x in args[:1]]
+    for x in args[1:]:
+        opcion, igual, valor = x.partition("=")
+        salida.append(OPCIONES.get(opcion, opcion) + igual + valor)
+    return salida
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    s = p.add_subparsers(dest="orden", required=True)
-    c = s.add_parser("crear-llave")
-    c.add_argument("nombre")
-    c.add_argument("--salida", help="archivo .h para la llave pública")
+    s = p.add_subparsers(dest="orden", required=True, metavar="COMMAND")
+    destinos = (("--product", "producto"), ("--hardware", "hardware"), ("--channel", "canal"))
+
+    c = s.add_parser("create-key")
+    c.add_argument("nombre", metavar="NAME")
+    c.add_argument("--out", dest="salida", metavar="FILE.h", help="C++ header with the public key")
     c.set_defaults(f=crear_llave)
-    c = s.add_parser("firmar")
-    c.add_argument("bin")
-    c.add_argument("--llave", action="append", required=True, help="se puede repetir")
-    c.add_argument("--archivos", action="store_true", help="es una imagen LittleFS/SPIFFS")
-    for x in ("--producto", "--hardware", "--version"):
-        c.add_argument(x)
-    c.add_argument("--canal", default="estable")
-    c.add_argument("--desde", help="versión mínima de firmware que debe tener el equipo")
-    c.add_argument("--notas", default="")
-    c.add_argument("--porcentaje", type=porcentaje_ok, default=100)
-    c.add_argument("--url-base", default="", help="si los .bin están en otro lugar que el manifiesto")
-    c.add_argument("--llave-saliente", action="store_true", help="el .bin nuevo ya no confía en alguna de las llaves con las que se firma")
+
+    c = s.add_parser("sign")
+    c.add_argument("bin", metavar="FILE.bin")
+    c.add_argument("--key", dest="llave", metavar="NAME", action="append", required=True, help="can be repeated")
+    c.add_argument("--fs", dest="archivos", action="store_true", help="it is a LittleFS/SPIFFS image")
+    c.add_argument("--product", dest="producto", metavar="NAME")
+    c.add_argument("--hardware", metavar="NAME")
+    c.add_argument("--version", metavar="N.N.N")
+    c.add_argument("--channel", dest="canal", metavar="NAME", default="stable")
+    c.add_argument("--min-from", dest="desde", metavar="N.N.N", help="minimum firmware version the device must have")
+    c.add_argument("--notes", dest="notas", metavar="TEXT", default="")
+    c.add_argument("--rollout", dest="porcentaje", metavar="PERCENT", type=porcentaje_ok, default=100, help="percentage of devices that get it")
+    c.add_argument("--url-base", metavar="URL", default="", help="if the .bin files are not next to the manifest")
+    c.add_argument("--outgoing-key", dest="llave_saliente", action="store_true", help="the new .bin no longer trusts one of the signing keys")
     c.set_defaults(f=firmar)
-    for nombre, f in (("porcentaje", porcentaje), ("retirar", retirar)):
+
+    for nombre, f in (("rollout", porcentaje), ("withdraw", retirar)):
         c = s.add_parser(nombre)
-        c.add_argument("version")
+        c.add_argument("version", metavar="VERSION")
         if f is porcentaje:
-            c.add_argument("valor", type=porcentaje_ok)
-        for x in ("--producto", "--hardware", "--canal"):
-            c.add_argument(x)
+            c.add_argument("valor", metavar="PERCENT", type=porcentaje_ok)
+        for x, d in destinos:
+            c.add_argument(x, dest=d, metavar="NAME")
         c.set_defaults(f=f)
-    c = s.add_parser("verificar")
-    c.add_argument("--publica", action="append", required=True)
+
+    c = s.add_parser("verify")
+    c.add_argument("--public-key", dest="publica", metavar="FILE", action="append", required=True)
     c.set_defaults(f=verificar)
-    c = s.add_parser("subir")
-    c.add_argument("--panel", required=True)
-    c.add_argument("--version")
-    for x in ("--producto", "--hardware", "--canal"):
-        c.add_argument(x)
+
+    c = s.add_parser("upload")
+    c.add_argument("--panel", metavar="URL", required=True)
+    c.add_argument("--version", metavar="N.N.N")
+    for x, d in destinos:
+        c.add_argument(x, dest=d, metavar="NAME")
     c.set_defaults(f=subir)
-    c = s.add_parser("servir")
-    c.add_argument("--puerto", type=int, default=8000)
-    c.add_argument("--red", action="store_true", help="visible para otros equipos de tu red")
+
+    c = s.add_parser("serve")
+    c.add_argument("--port", dest="puerto", metavar="PORT", type=int, default=8000)
+    c.add_argument("--lan", dest="red", action="store_true", help="visible to other devices on your network")
     c.set_defaults(f=servir)
+
+    carpeta = "publicar" if Path("publicar/manifest.json").exists() and not Path("publish").exists() else "publish"  # la de la 0.1.0
     for nombre, c in s.choices.items():
-        if nombre != "crear-llave":
-            c.add_argument("--publicar", default="publicar", help="carpeta que se sube al servidor")
-    a = p.parse_args()
+        if nombre != "create-key":
+            c.add_argument("--dir", dest="publicar", metavar="FOLDER", default=carpeta, help="folder you upload to the server")
+    a = p.parse_args(en_ingles(sys.argv[1:]))
     a.f(a)
 
 

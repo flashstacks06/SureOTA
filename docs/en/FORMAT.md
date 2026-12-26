@@ -7,7 +7,7 @@
     {
       "payload": "<base64 of the signed data>",
       "signatures": ["<base64 of a DER signature>"],
-      "url": "my-product-board-v1-estable-firmware-1.1.0.bin",
+      "url": "my-product-board-v1-stable-firmware-1.1.0.bin",
       "rollout": 100
     }
   ]
@@ -17,7 +17,7 @@
 `payload` is this JSON, in standard base64:
 
 ```json
-{"v":1, "product":"my-product", "hardware":"board-v1", "channel":"estable", "version":"1.1.0",
+{"v":1, "product":"my-product", "hardware":"board-v1", "channel":"stable", "version":"1.1.0",
  "image":"firmware", "size":912345, "sha256":"<64 lowercase hex>", "min_from":"1.0.0", "notes":"..."}
 ```
 

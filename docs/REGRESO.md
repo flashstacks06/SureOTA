@@ -38,7 +38,7 @@ CONFIRMADA
 
 ## Versiones bloqueadas
 
-Tras `maxAttempts` fallas (3), el equipo rechaza esa versión **y todas las anteriores a ella** con `version_bloqueada`. Publica el arreglo con un número mayor. Para volver a permitirla en un equipo, llama a `forgetFailures()`.
+Tras `maxAttempts` fallas (3), el equipo rechaza esa versión **y todas las anteriores a ella** con `version_blocked`. Publica el arreglo con un número mayor. Para volver a permitirla en un equipo, llama a `forgetFailures()`.
 
 ## Qué poner en `healthy()`
 

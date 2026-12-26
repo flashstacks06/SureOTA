@@ -7,7 +7,7 @@
 #else
 #include <WiFi.h>
 #endif
-#include "ota_llave.h"
+#include "ota_key.h"
 
 static const char* RAIZ = nullptr;  // certificado raíz de tu panel (PEM)
 
@@ -25,8 +25,8 @@ void setup() {
 
   SureOTAConfig c;
   c.identity = SUREOTA_ID("mi-producto", "placa-v1", "1.0.0");
-  c.keys = {OTA_LLAVE_MI_PRODUCTO};
-  c.manifestUrl = "https://panel.ejemplo.com/ota/mi-producto/placa-v1/estable/manifest.json";
+  c.keys = {OTA_KEY_MI_PRODUCTO};
+  c.manifestUrl = "https://panel.ejemplo.com/ota/mi-producto/placa-v1/stable/manifest.json";
   c.caCert = RAIZ;
   sureota::Error e = ota.begin(c);
   if (e != sureota::Error::Ok) Serial.printf("OTA: %s\n", sureota::errorText(e));

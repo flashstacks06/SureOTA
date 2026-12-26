@@ -10,13 +10,13 @@ static const size_t MAX_QUEUE = 8;
 
 static const char* eventText(Event e) {
   switch (e) {
-    case Event::Available: return "disponible";
-    case Event::NoUpdate: return "sin_cambios";
-    case Event::Installing: return "instalando";
-    case Event::Installed: return "instalada";
-    case Event::Failed: return "fallo";
-    case Event::Confirmed: return "confirmada";
-    case Event::Reverted: return "regreso";
+    case Event::Available: return "available";
+    case Event::NoUpdate: return "no_update";
+    case Event::Installing: return "installing";
+    case Event::Installed: return "installed";
+    case Event::Failed: return "failed";
+    case Event::Confirmed: return "confirmed";
+    case Event::Reverted: return "reverted";
   }
   return "?";
 }

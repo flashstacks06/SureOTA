@@ -23,7 +23,7 @@ En ESP8266 usa `platform = espressif8266` y tu placa. En Arduino IDE, copia la c
 ## 2. Crea tu llave
 
 ```bash
-python3 /ruta/a/SureOTA/tools/sureota.py crear-llave mi-producto --salida src/ota_llave.h
+python3 /ruta/a/SureOTA/tools/sureota.py create-key mi-producto --out src/ota_key.h
 ```
 
 Te pide una contraseña tres veces: dos para elegirla y una para sacar la parte pública.
@@ -32,7 +32,7 @@ Te pide una contraseña tres veces: dos para elegirla y una para sacar la parte 
 |---|---|---|
 | `~/.sureota/mi-producto.pem` | Llave **privada** | **Nunca.** Guarda una copia fuera de la computadora |
 | `~/.sureota/mi-producto.pub.pem` | Llave pública | Puede ir |
-| `src/ota_llave.h` | La pública, lista para C++ | Sí |
+| `src/ota_key.h` | La pública, lista para C++ | Sí |
 
 ## 3. Graba la versión 1.0.0 por cable
 
@@ -42,7 +42,7 @@ Busca la dirección de tu computadora en la red (por ejemplo `192.168.1.50`) y p
 #include <Arduino.h>
 #include <SureOTA.h>
 #include <WiFi.h>  // en ESP8266: <ESP8266WiFi.h>
-#include "ota_llave.h"
+#include "ota_key.h"
 
 SureOTA ota;
 
@@ -52,7 +52,7 @@ void setup() {
 
   SureOTAConfig c;
   c.identity = SUREOTA_ID("mi-producto", "placa-v1", "1.0.0");
-  c.keys = {OTA_LLAVE_MI_PRODUCTO};
+  c.keys = {OTA_KEY_MI_PRODUCTO};
   c.manifestUrl = "http://192.168.1.50:8000/manifest.json";
   c.allowInsecure = true;  // SOLO para esta prueba en tu red
   c.checkEveryMs = 60000;
@@ -80,7 +80,7 @@ Cambia `"1.0.0"` por `"1.1.0"`, compila **sin grabar** y firma:
 
 ```bash
 pio run
-python3 /ruta/a/SureOTA/tools/sureota.py firmar .pio/build/mi_placa/firmware.bin --llave mi-producto
+python3 /ruta/a/SureOTA/tools/sureota.py sign .pio/build/mi_placa/firmware.bin --key mi-producto
 ```
 
 ![Salida de la herramienta al firmar, verificar y cambiar el porcentaje](img/terminal.png)
@@ -88,7 +88,7 @@ python3 /ruta/a/SureOTA/tools/sureota.py firmar .pio/build/mi_placa/firmware.bin
 ## 5. Mira cómo se actualiza
 
 ```bash
-python3 /ruta/a/SureOTA/tools/sureota.py servir --red
+python3 /ruta/a/SureOTA/tools/sureota.py serve --lan
 ```
 
 En menos de un minuto o dos, el monitor debe mostrar los eventos `Available` (0), `Installing` (2) e `Installed` (3), un reinicio con «Versión 1.1.0» y, unos 45 segundos después, `Confirmed` (5).
@@ -101,7 +101,7 @@ Para seguir, publica el arreglo como `1.2.1`.
 
 ## 7. Pasa a producción
 
-1. Sube la carpeta `publicar/` a un servidor con HTTPS: [Publicar](PUBLICAR.md).
+1. Sube la carpeta `publish/` a un servidor con HTTPS: [Publicar](PUBLICAR.md).
 2. Pon esa dirección en `manifestUrl`, el certificado raíz en `caCert` y **quita `allowInsecure`**.
 3. Regresa `checkEveryMs` a algo razonable (el predeterminado es 6 horas).
 4. Completa las [pruebas en placa](PRUEBAS_EN_PLACA.md).

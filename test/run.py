@@ -77,145 +77,158 @@ def con_datos(m, i=0, **cambios):
 
 def preparar(t):
     for k in ("uno", "dos", "tres"):
-        cli("crear-llave", k)
+        cli("create-key", k)
         shutil.copy(LLAVES / f"{k}.pub.pem", t)
     casos = []
 
-    def caso(nombre, m, espera, version="1.0.0", canal="estable", llaves="1", minimo=1, bajar=0, archivos=0, elegida="1.1.0"):
+    def caso(nombre, m, espera, version="1.0.0", canal="stable", llaves="1", minimo=1, bajar=0, archivos=0, elegida="1.1.0"):
         (t / f"caso_{nombre}.json").write_text(m if isinstance(m, str) else json.dumps(m))
         casos.append(f"{nombre}|{espera}|{version}|{canal}|{llaves}|{minimo}|{bajar}|{archivos}|{elegida}")
 
     def publicar(carpeta, contenido, *opciones, llaves=("uno",)):
         b = t / "tmp.bin"
         b.write_bytes(contenido)
-        cli("firmar", b, *sum((["--llave", k] for k in llaves), []), "--publicar", t / carpeta, *opciones)
+        cli("sign", b, *sum((["--key", k] for k in llaves), []), "--dir", t / carpeta, *opciones)
         return json.loads((t / carpeta / "manifest.json").read_text())
 
     nuevo = firmware("1.1.0", "uno")
     (t / "nuevo.bin").write_bytes(nuevo)
-    bueno = publicar("a", nuevo, "--notas", "Mejoras ñ")
+    bueno = publicar("a", nuevo, "--notes", "Mejoras ñ")
     caso("bueno", bueno, "ok")
-    cli("verificar", "--publicar", t / "a", "--publica", LLAVES / "uno.pub.pem")
-    cli("verificar", "--publicar", t / "a", "--publica", LLAVES / "dos.pub.pem", ok=False)
+    cli("verify", "--dir", t / "a", "--public-key", LLAVES / "uno.pub.pem")
+    cli("verify", "--dir", t / "a", "--public-key", LLAVES / "dos.pub.pem", ok=False)
 
     # Cambiar cualquier campo firmado invalida la firma (o el paquete ya no es para este equipo).
     for campo, valor in (("version", "9.9.9"), ("size", 5), ("sha256", "0" * 64), ("notes", "otra"), ("image", "filesystem"),
                          ("min_from", "0.0.1"), ("extra", 1)):
-        caso(f"alterado_{campo}", con_datos(bueno, **{campo: valor}), "firma_invalida", archivos=1)
+        caso(f"alterado_{campo}", con_datos(bueno, **{campo: valor}), "bad_signature", archivos=1)
     # Ofrecer a este equipo algo firmado para otro producto, hardware o canal.
     for campo, opciones in (("product", {"producto": "otro"}), ("hardware", {"hardware": "hw2"})):
         ajeno = publicar(f"x_{campo}", firmware("1.1.0", "uno", **opciones))
-        caso(f"ajeno_{campo}", ajeno, "sin_paquete")
-        caso(f"disfrazado_{campo}", con_datos(ajeno, **{campo: datos(bueno["packages"][0])[campo]}), "firma_invalida")
-    beta = publicar("beta", nuevo, "--canal", "beta")
-    caso("canal_otro", beta, "sin_paquete")
+        caso(f"ajeno_{campo}", ajeno, "no_match")
+        caso(f"disfrazado_{campo}", con_datos(ajeno, **{campo: datos(bueno["packages"][0])[campo]}), "bad_signature")
+    beta = publicar("beta", nuevo, "--channel", "beta")
+    caso("canal_otro", beta, "no_match")
     caso("canal_beta", beta, "ok", canal="beta")
-    caso("canal_disfrazado", con_datos(beta, channel="estable"), "firma_invalida")
+    caso("canal_disfrazado", con_datos(beta, channel="stable"), "bad_signature")
 
     # Llaves
     ajena = publicar("b", firmware("1.1.0", "dos"), llaves=("dos",))
-    caso("llave_ajena", ajena, "firma_invalida")
+    caso("llave_ajena", ajena, "bad_signature")
     caso("rotacion", ajena, "ok", llaves="12")
-    caso("llave_retirada", bueno, "firma_invalida", llaves="2")
+    caso("llave_retirada", bueno, "bad_signature", llaves="2")
     doble = publicar("c", firmware("1.1.0", "uno", "dos"), llaves=("uno", "dos"))
     caso("dos_firmas", doble, "ok", llaves="12", minimo=2)
-    caso("dos_firmas_falta", bueno, "firma_invalida", llaves="12", minimo=2)
+    caso("dos_firmas_falta", bueno, "bad_signature", llaves="12", minimo=2)
     repetida = copy.deepcopy(bueno)
     repetida["packages"][0]["signatures"] *= 2
-    caso("firma_repetida", repetida, "firma_invalida", llaves="12", minimo=2)
+    caso("firma_repetida", repetida, "bad_signature", llaves="12", minimo=2)
     for nombre, firmas in (("sin_firma", []), ("firma_vacia", [""]), ("firma_basura", ["AAAA"]), ("firma_tipo", 5), ("firma_nula", None)):
         m = copy.deepcopy(bueno)
         m["packages"][0]["signatures"] = firmas
-        caso(nombre, m, "firma_invalida")
+        caso(nombre, m, "bad_signature")
     m = copy.deepcopy(bueno)
     del m["packages"][0]["signatures"]
-    caso("firma_falta", m, "firma_invalida")
+    caso("firma_falta", m, "bad_signature")
 
     # Versiones
-    caso("misma", bueno, "al_dia", version="1.1.0")
-    caso("anterior", bueno, "al_dia", version="1.2.0")
+    caso("misma", bueno, "up_to_date", version="1.1.0")
+    caso("anterior", bueno, "up_to_date", version="1.2.0")
     caso("bajar", bueno, "ok", version="1.2.0", bajar=1)
     publicar("d", nuevo)
     dos = publicar("d", firmware("1.2.0", "uno"))
     caso("dos_versiones", dos, "ok", elegida="1.2.0")
-    caso("bajar_sin_rebote", dos, "al_dia", version="1.2.0", bajar=1)
-    paso = publicar("d", firmware("2.0.0", "uno"), "--desde", "1.2.0")
+    caso("bajar_sin_rebote", dos, "up_to_date", version="1.2.0", bajar=1)
+    paso = publicar("d", firmware("2.0.0", "uno"), "--min-from", "1.2.0")
     caso("intermedia", paso, "ok", elegida="1.2.0")
     caso("intermedia_lista", paso, "ok", version="1.2.0", elegida="2.0.0")
     paso["packages"] = paso["packages"][2:]
-    caso("intermedia_falta", paso, "falta_version_intermedia")
+    caso("intermedia_falta", paso, "needs_newer_version")
 
     caso("arreglo", publicar("arreglo", firmware("1.3.0", "uno")), "ok", elegida="1.3.0")
 
     # Porcentaje
-    for valor, espera in ((0, "aun_no_toca"), (100, "ok"), (-5, "aun_no_toca"), ("50", "aun_no_toca"), (999, "ok")):
+    for valor, espera in ((0, "not_in_rollout"), (100, "ok"), (-5, "not_in_rollout"), ("50", "not_in_rollout"), (999, "ok")):
         m = copy.deepcopy(bueno)
         m["packages"][0]["rollout"] = valor
         caso(f"porcentaje_{valor}", m, espera)
-    cli("porcentaje", "1.1.0", "0", "--publicar", t / "a")
-    caso("porcentaje_cli", (t / "a" / "manifest.json").read_text(), "aun_no_toca")
-    cli("porcentaje", "9.0.0", "10", "--publicar", t / "a", ok=False)
+    cli("rollout", "1.1.0", "0", "--dir", t / "a")
+    caso("porcentaje_cli", (t / "a" / "manifest.json").read_text(), "not_in_rollout")
+    cli("rollout", "9.0.0", "10", "--dir", t / "a", ok=False)
 
     # Archivos
     fs = b"archivos" * 1000
     (t / "fs.bin").write_bytes(fs)
-    ops = ("--archivos", "--producto", "prod", "--hardware", "hw1", "--version", "2.0.0")
+    ops = ("--fs", "--product", "prod", "--hardware", "hw1", "--version", "2.0.0")
     archivos = publicar("e", fs, *ops)
     caso("archivos", archivos, "ok", archivos=1, elegida="2.0.0")
-    caso("archivos_no", archivos, "sin_paquete")
+    caso("archivos_no", archivos, "no_match")
     caso("firmware_primero", publicar("e", nuevo), "ok", archivos=1)
 
     # Manifiestos rotos
     for nombre, m in (("vacio", ""), ("lista", "[]"), ("sin_paquetes", '{"sureota":1}'), ("version_formato", '{"sureota":2,"packages":[]}'),
                       ("cortado", json.dumps(bueno)[:200])):
-        caso(nombre, m, "manifiesto_invalido")
-    caso("nada", '{"sureota":1,"packages":[]}', "sin_paquete")
-    caso("paquete_basura", {"sureota": 1, "packages": [5, {}, {"payload": "@@"}, {"payload": "e30="}]}, "manifiesto_invalido")
+        caso(nombre, m, "bad_manifest")
+    caso("nada", '{"sureota":1,"packages":[]}', "no_match")
+    caso("paquete_basura", {"sureota": 1, "packages": [5, {}, {"payload": "@@"}, {"payload": "e30="}]}, "bad_manifest")
     caso("basura_y_bueno", {"sureota": 1, "packages": [5, {}] + bueno["packages"]}, "ok")
-    caso("nulo_en_version", con_datos(bueno, version="1.1.0\0x"), "manifiesto_invalido")
+    caso("nulo_en_version", con_datos(bueno, version="1.1.0\0x"), "bad_manifest")
     (t / "casos.txt").write_text("\n".join(casos) + "\n")
 
     # Lo que la herramienta debe rechazar
     def rechaza(contenido, *opciones, llave="uno"):
         (t / "malo.bin").write_bytes(contenido)
-        cli("firmar", t / "malo.bin", "--llave", llave, "--publicar", t / "z", *opciones, ok=False)
+        cli("sign", t / "malo.bin", "--key", llave, "--dir", t / "z", *opciones, ok=False)
     rechaza(b"hola")
     rechaza(b"\xe9 sin identidad")
     rechaza(firmware("1.1.0", "uno") + b"SUREOTA1|prod|hw1|1.1.1|")
     rechaza(firmware("1.1.0", "uno"), "--version", "1.2.0")
-    rechaza(firmware("1.1.0", "uno"), "--porcentaje", "101")
-    rechaza(firmware("1.1.0", "uno"), "--canal", "a/b")
+    rechaza(firmware("1.1.0", "uno"), "--rollout", "101")
+    rechaza(firmware("1.1.0", "uno"), "--channel", "a/b")
     rechaza(firmware("1.1.0", "dos"))  # no lleva la llave con la que se firma
     rechaza(firmware("1.1.0", "uno"), llave="no-existe")
     if (t / "z").exists():
         sys.exit("La herramienta publicó algo que debía rechazar.")
     (t / "malo.bin").write_bytes(firmware("1.1.0", "uno", relleno=b"y"))
-    cli("firmar", t / "malo.bin", "--llave", "uno", "--publicar", t / "b2", )
+    cli("sign", t / "malo.bin", "--key", "uno", "--dir", t / "b2", )
     (t / "malo.bin").write_bytes(nuevo)
-    if "otro contenido" not in cli("firmar", t / "malo.bin", "--llave", "uno", "--publicar", t / "b2", ok=False):
+    if "different content" not in cli("sign", t / "malo.bin", "--key", "uno", "--dir", t / "b2", ok=False):
         sys.exit("Aceptó dos contenidos con la misma versión.")
     # Cambio de llave: el .bin que solo confía en la nueva debe llevar también la firma nueva, o nunca se confirmaría.
     (t / "malo.bin").write_bytes(firmware("3.0.0", "dos"))
-    cli("firmar", t / "malo.bin", "--llave", "uno", "--llave-saliente", "--publicar", t / "cambio", ok=False)
-    cli("firmar", t / "malo.bin", "--llave", "uno", "--llave", "dos", "--publicar", t / "cambio", ok=False)
-    cli("firmar", t / "malo.bin", "--llave", "uno", "--llave", "dos", "--llave-saliente", "--publicar", t / "cambio")
-    cli("crear-llave", "uno", ok=False)
-    cli("crear-llave", "cuatro", "--salida", t / "llave.h")
-    if "OTA_LLAVE_CUATRO" not in (t / "llave.h").read_text() or "PRIVATE" in (t / "llave.h").read_text():
+    cli("sign", t / "malo.bin", "--key", "uno", "--outgoing-key", "--dir", t / "cambio", ok=False)
+    cli("sign", t / "malo.bin", "--key", "uno", "--key", "dos", "--dir", t / "cambio", ok=False)
+    cli("sign", t / "malo.bin", "--key", "uno", "--key", "dos", "--outgoing-key", "--dir", t / "cambio")
+    cli("create-key", "uno", ok=False)
+    cli("create-key", "cuatro", "--out", t / "llave.h")
+    if "OTA_KEY_CUATRO" not in (t / "llave.h").read_text() or "PRIVATE" in (t / "llave.h").read_text():
         sys.exit("El .h de la llave está mal.")
     if (LLAVES / "uno.pem").stat().st_mode & 0o77 or "ENCRYPTED" not in (LLAVES / "uno.pem").read_text():
         sys.exit("La llave privada no quedó protegida.")
-    cli("retirar", "1.1.0", "--publicar", t / "d")
+    cli("withdraw", "1.1.0", "--dir", t / "d")
     if [datos(p)["version"] for p in json.loads((t / "d" / "manifest.json").read_text())["packages"]] != ["1.2.0", "2.0.0"]:
         sys.exit("retirar no funcionó.")
+    # Los nombres en español de la 0.1.0 siguen funcionando.
+    viejo = {**{k: v for k, v in AMBIENTE.items() if k not in ("SUREOTA_KEYS", "SUREOTA_PASSWORD")},
+             "SUREOTA_LLAVES": str(t / "es"), "SUREOTA_CLAVE": "otra"}
+    def es(*args):
+        subprocess.run([sys.executable, CLI, *map(str, args)], env=viejo, check=True, capture_output=True, cwd=t)
+    es("crear-llave", "vieja", "--salida", t / "vieja.h")
+    (t / "vieja.bin").write_bytes(b"\xe9SUREOTA1|prod|hw1|1.0.0|" + (t / "es" / "vieja.pub.pem").read_bytes())
+    es("firmar", "vieja.bin", "--llave=vieja", "--canal", "estable", "--porcentaje", "10", "--notas", "hola", "--publicar", "publicar")
+    es("porcentaje", "1.0.0", "50")  # sin --publicar: encuentra la carpeta de la 0.1.0
+    es("verificar", "--publica", t / "es" / "vieja.pub.pem")
+    p = json.loads((t / "publicar" / "manifest.json").read_text())["packages"][0]
+    if p["rollout"] != 50 or datos(p)["channel"] != "estable" or datos(p)["notes"] != "hola":
+        sys.exit("Los nombres en español dejaron de funcionar.")
     probar_servidor(t)
 
 
 def probar_servidor(t):
-    p = subprocess.Popen([sys.executable, CLI, "servir", "--puerto", "0", "--publicar", t / "a"], env=AMBIENTE, stdout=subprocess.PIPE, text=True)
+    p = subprocess.Popen([sys.executable, CLI, "serve", "--port", "0", "--dir", t / "a"], env=AMBIENTE, stdout=subprocess.PIPE, text=True)
     try:
         base = re.search(r"http://\S+/", p.stdout.readline())[0]
-        nombre = "prod-hw1-estable-firmware-1.1.0.bin"
+        nombre = "prod-hw1-stable-firmware-1.1.0.bin"
         todo = urllib.request.urlopen(base + nombre, timeout=5).read()
         r = urllib.request.urlopen(urllib.request.Request(base + nombre, headers={"Range": "bytes=100-"}), timeout=5)
         if r.status != 206 or r.read() != todo[100:] or r.headers["Content-Range"] != f"bytes 100-{len(todo) - 1}/{len(todo)}":
@@ -247,7 +260,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         t = Path(d)
         LLAVES = t / "llaves"
-        AMBIENTE = {**os.environ, "SUREOTA_LLAVES": str(LLAVES), "SUREOTA_CLAVE": "solo-para-pruebas"}
+        AMBIENTE = {**os.environ, "SUREOTA_KEYS": str(LLAVES), "SUREOTA_PASSWORD": "solo-para-pruebas"}
         with concurrent.futures.ThreadPoolExecutor() as e:
             c = e.submit(compilar, t, mbed)
             preparar(t)

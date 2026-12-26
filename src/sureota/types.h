@@ -49,31 +49,31 @@ enum class Event : uint8_t {
 inline const char* errorText(Error e) {
   switch (e) {
     case Error::Ok: return "ok";
-    case Error::UpToDate: return "al_dia";
-    case Error::NoMatch: return "sin_paquete";
-    case Error::NotInRollout: return "aun_no_toca";
-    case Error::Blocked: return "version_bloqueada";
-    case Error::NeedsNewer: return "falta_version_intermedia";
-    case Error::OnTrial: return "a_prueba";
-    case Error::RebootPending: return "falta_reiniciar";
-    case Error::Busy: return "ocupado";
-    case Error::NotReady: return "no_listo";
-    case Error::BadConfig: return "configuracion";
-    case Error::BadManifest: return "manifiesto_invalido";
-    case Error::BadSignature: return "firma_invalida";
-    case Error::ManifestTooBig: return "manifiesto_grande";
-    case Error::Insecure: return "conexion_insegura";
-    case Error::ClockNotSet: return "sin_hora";
-    case Error::Connection: return "conexion";
+    case Error::UpToDate: return "up_to_date";
+    case Error::NoMatch: return "no_match";
+    case Error::NotInRollout: return "not_in_rollout";
+    case Error::Blocked: return "version_blocked";
+    case Error::NeedsNewer: return "needs_newer_version";
+    case Error::OnTrial: return "on_trial";
+    case Error::RebootPending: return "reboot_pending";
+    case Error::Busy: return "busy";
+    case Error::NotReady: return "not_ready";
+    case Error::BadConfig: return "bad_config";
+    case Error::BadManifest: return "bad_manifest";
+    case Error::BadSignature: return "bad_signature";
+    case Error::ManifestTooBig: return "manifest_too_big";
+    case Error::Insecure: return "insecure_connection";
+    case Error::ClockNotSet: return "clock_not_set";
+    case Error::Connection: return "connection";
     case Error::Http: return "http";
-    case Error::Timeout: return "tiempo_agotado";
-    case Error::Cancelled: return "cancelada";
-    case Error::NoSpace: return "sin_espacio";
+    case Error::Timeout: return "timeout";
+    case Error::Cancelled: return "cancelled";
+    case Error::NoSpace: return "no_space";
     case Error::Flash: return "flash";
-    case Error::SizeMismatch: return "tamano";
-    case Error::HashMismatch: return "huella";
-    case Error::Activate: return "activacion";
-    case Error::Storage: return "guardado";
+    case Error::SizeMismatch: return "size_mismatch";
+    case Error::HashMismatch: return "hash_mismatch";
+    case Error::Activate: return "activation";
+    case Error::Storage: return "storage";
   }
   return "?";
 }

@@ -67,7 +67,7 @@ Without `manifestUrl`, define `healthy()` or call `confirm()`: otherwise the new
 
 | Properly signed | Altered or signed with another key |
 |---|---|
-| ![Portal in Spanish: "Installed. The device is restarting."](../img/portal-instalada.png) | ![Portal in Spanish: "Not installed: firma_invalida"](../img/portal-rechazada.png) |
+| ![Portal in Spanish: "Installed. The device is restarting."](../img/portal-instalada.png) | ![Portal in Spanish: "Not installed: bad_signature"](../img/portal-rechazada.png) |
 
 *This is the example's page (in Spanish) opened on a computer, with simulated responses; it is not a capture from a board.*
 
@@ -82,7 +82,7 @@ It runs over `http://`, so the password travels unencrypted: use it only on netw
 Devices that skip step 1 can only be updated by cable. If you cannot wait, publish the version that trusts only the new key with both signatures:
 
 ```bash
-python3 tools/sureota.py firmar firmware.bin --llave old --llave new --llave-saliente
+python3 tools/sureota.py sign firmware.bin --key old --key new --outgoing-key
 ```
 
 ## Require two signatures
@@ -94,7 +94,7 @@ c.keys = {ANA_KEY, LUIS_KEY};
 c.minSignatures = 2;
 ```
 
-`firmar` needs both keys on the same computer: `--llave ana --llave luis`.
+`sign` needs both keys on the same computer: `--key ana --key luis`.
 
 ## File system images (LittleFS or SPIFFS)
 
@@ -109,8 +109,8 @@ c.onEvent = [](sureota::Event e, sureota::Error) {
 
 ```bash
 pio run -t buildfs
-python3 tools/sureota.py firmar .pio/build/my_board/littlefs.bin --archivos \
-  --producto my-product --hardware board-v1 --version 1.0.0 --llave my-product
+python3 tools/sureota.py sign .pio/build/my_board/littlefs.bin --fs \
+  --product my-product --hardware board-v1 --version 1.0.0 --key my-product
 ```
 
-They have their own version. Use `--desde` if they need a certain firmware. Mount them again when it finishes.
+They have their own version. Use `--min-from` if they need a certain firmware. Mount them again when it finishes.

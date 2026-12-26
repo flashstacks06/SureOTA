@@ -23,7 +23,7 @@ On ESP8266 use `platform = espressif8266` and your board. In the Arduino IDE, co
 ## 2. Create your key
 
 ```bash
-python3 /path/to/SureOTA/tools/sureota.py crear-llave my-product --salida src/ota_key.h
+python3 /path/to/SureOTA/tools/sureota.py create-key my-product --out src/ota_key.h
 ```
 
 It asks for a password three times: twice to choose it and once to extract the public part.
@@ -52,7 +52,7 @@ void setup() {
 
   SureOTAConfig c;
   c.identity = SUREOTA_ID("my-product", "board-v1", "1.0.0");
-  c.keys = {OTA_LLAVE_MY_PRODUCT};
+  c.keys = {OTA_KEY_MY_PRODUCT};
   c.manifestUrl = "http://192.168.1.50:8000/manifest.json";
   c.allowInsecure = true;  // ONLY for this test on your network
   c.checkEveryMs = 60000;
@@ -80,15 +80,17 @@ Change `"1.0.0"` to `"1.1.0"`, compile **without flashing** and sign:
 
 ```bash
 pio run
-python3 /path/to/SureOTA/tools/sureota.py firmar .pio/build/my_board/firmware.bin --llave my-product
+python3 /path/to/SureOTA/tools/sureota.py sign .pio/build/my_board/firmware.bin --key my-product
 ```
 
-This creates the `publicar/` folder with the `.bin` and `manifest.json`.
+![Tool output when signing, verifying and changing the percentage](../img/terminal.png)
+
+This creates the `publish/` folder with the `.bin` and `manifest.json`.
 
 ## 5. Watch it update
 
 ```bash
-python3 /path/to/SureOTA/tools/sureota.py servir --red
+python3 /path/to/SureOTA/tools/sureota.py serve --lan
 ```
 
 Within a minute or two, the monitor should show the events `Available` (0), `Installing` (2) and `Installed` (3), a restart with "Version 1.1.0" and, about 45 seconds later, `Confirmed` (5).
@@ -101,7 +103,7 @@ To continue, publish the fix as `1.2.1`.
 
 ## 7. Go to production
 
-1. Upload the `publicar/` folder to a server with HTTPS: [Publishing](PUBLISHING.md).
+1. Upload the `publish/` folder to a server with HTTPS: [Publishing](PUBLISHING.md).
 2. Put that address in `manifestUrl`, the root certificate in `caCert`, and **remove `allowInsecure`**.
 3. Set `checkEveryMs` back to something reasonable (the default is 6 hours).
 4. Complete the [on-board tests](BOARD_TESTS.md).

@@ -1,5 +1,5 @@
 // Lo mínimo: revisa un manifiesto cada 6 horas, instala lo que esté bien firmado y se regresa solo si falla.
-// 1. python3 tools/sureota.py crear-llave mi-producto --salida examples/Minimo/ota_llave.h
+// 1. python3 tools/sureota.py create-key mi-producto --out examples/Minimo/ota_key.h
 // 2. Pon tu Wi-Fi, tu dirección y el certificado raíz de tu servidor.
 #include <SureOTA.h>
 #if defined(ESP8266)
@@ -7,7 +7,7 @@
 #else
 #include <WiFi.h>
 #endif
-#include "ota_llave.h"
+#include "ota_key.h"
 
 // Certificado raíz con el que se comprueba tu servidor (PEM).
 static const char* RAIZ = nullptr;
@@ -22,7 +22,7 @@ void setup() {
 
   SureOTAConfig c;
   c.identity = SUREOTA_ID("mi-producto", "placa-v1", "1.0.0");
-  c.keys = {OTA_LLAVE_MI_PRODUCTO};
+  c.keys = {OTA_KEY_MI_PRODUCTO};
   c.manifestUrl = "https://ejemplo.com/ota/manifest.json";
   c.caCert = RAIZ;
   c.onEvent = [](sureota::Event e, sureota::Error err) { Serial.printf("OTA: evento %d, %s\n", (int)e, sureota::errorText(err)); };
