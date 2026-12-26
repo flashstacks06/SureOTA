@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SureOTA Panel: see and update all your ESP32 boards</title>
+<title>SureOTA Pro: see and update all your ESP32 boards</title>
 <meta name="description" content="Self-hosted dashboard for ESP32 and ESP8266 fleets: signed updates, percentage rollout and the state of every board. One payment, unlimited boards.">
 <meta name="theme-color" content="#0a2f7a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b6bcb'/%3E%3Cpath d='M11.5 15.500L15 19l6-7' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
@@ -113,14 +113,14 @@ footer { padding-block: 2rem; display: flex; flex-wrap: wrap; gap: .5rem 1.75rem
 <body>
 <header class="wrap top">
 <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3L27 7V15c0 7-5 11-11 14C10 26 5 22 5 15V7Z" fill="#f2bd52"/><path d="M10.500 15.500L15 20l7-8" fill="none" stroke="#072259" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>SureOTA</div>
-<a href="#panel">Panel</a><a href="#price">Price</a><a href="https://github.com/flashstacks06/SureOTA">GitHub</a>
+<a href="#panel">Pro</a><a href="#price">Price</a><a href="https://github.com/flashstacks06/SureOTA">GitHub</a>
 </header>
 <main>
 <div class="wrap hero">
 <div class="pitch">
 <h1>Update every ESP32 you have out there</h1>
 <p>Send a new version to a few boards, watch how it goes, then release it to the rest. If it crashes, each ESP32 goes back to the version that worked.</p>
-<div class="acts"><a class="alt" href="https://github.com/flashstacks06/SureOTA#quick-start">Start with the free library</a><a class="buy" data-buy>Panel coming soon</a></div>
+<div class="acts"><a class="alt" href="https://github.com/flashstacks06/SureOTA#quick-start">Start with the free library</a><a class="buy" data-buy>Pro coming soon</a></div>
 </div>
 <div class="board">
 <svg id="fleet" viewBox="0 0 560 420" role="img" aria-label="Simulation of 100 boards receiving an update"></svg>
@@ -171,10 +171,10 @@ pio run -t upload -t monitor</pre>
 
 <section id="price">
 <div class="wrap">
-<h2>Pay once for the panel</h2>
+<h2>Pay once for SureOTA Pro</h2>
 <div class="offer">
 <div><p class="price">US$149</p><p class="dim">Plus tax where it applies.</p><p class="free">The <a href="https://github.com/flashstacks06/SureOTA">SureOTA library</a> is free, with an MIT license. It signs, updates and rolls back without the panel.</p></div>
-<div><ul><li>Unlimited boards and products</li><li>Full source code, for one company</li><li>12 months of updates</li><li>Keep using your version forever</li></ul><a class="buy" data-buy>Panel coming soon</a></div>
+<div><ul><li>Unlimited boards and products</li><li>Full source code, for one company</li><li>12 months of updates</li><li>Keep using your version forever</li></ul><a class="buy" data-buy>Pro coming soon</a></div>
 </div>
 </div>
 </section>
@@ -193,11 +193,11 @@ pio run -t upload -t monitor</pre>
 </div>
 </section>
 </main>
-<footer class="wrap"><a href="https://github.com/flashstacks06/SureOTA">GitHub</a><a href="https://github.com/flashstacks06/SureOTA/blob/main/docs/en/GUIDE.md">Guide</a><a href="license.html">Panel license</a></footer>
+<footer class="wrap"><a href="https://github.com/flashstacks06/SureOTA">GitHub</a><a href="https://github.com/flashstacks06/SureOTA/blob/main/docs/en/GUIDE.md">Guide</a><a href="license.html">Pro license</a></footer>
 <script>
-// Paste the Polar checkout link here to open the sale. Empty = "Panel coming soon".
+// Paste the Polar checkout link here to open the sale. Empty = "Pro coming soon".
 const CHECKOUT = "";
-if (CHECKOUT) for (const a of document.querySelectorAll("[data-buy]")) { a.href = CHECKOUT; a.textContent = "Buy the panel for US$149"; }
+if (CHECKOUT) for (const a of document.querySelectorAll("[data-buy]")) { a.href = CHECKOUT; a.textContent = "Buy SureOTA Pro for US$149"; }
 
 // Simulation: 100 boards on one bus. A board that confirmed a version keeps it even if you lower the percentage, as in the real thing.
 const $ = (id) => document.getElementById(id), svg = $("fleet"), COLS = 20, ROWS = 5;

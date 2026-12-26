@@ -8,7 +8,7 @@
   sureota.py rollout 1.2.3 25           change the percentage of devices that get it (does not need the key)
   sureota.py withdraw 1.2.3             stop offering a version
   sureota.py verify --public-key key.pub.pem
-  sureota.py upload --panel https://... upload what is missing to SureOTA-Panel (token in SUREOTA_TOKEN)
+  sureota.py upload --panel https://... upload what is missing to SureOTA Pro (token in SUREOTA_TOKEN)
   sureota.py serve                      test server on this computer
 
 Private keys stay in ~/.sureota, encrypted with a password. openssl asks for the password: this program never sees it.

@@ -63,7 +63,7 @@ Los errores y su solución están en [Problemas comunes](PROBLEMAS.md).
 
 ## Panel (opcional)
 
-`#include <SureOTAPanel.h>` y `SureOTAPanel panel(ota);`. Avisa a SureOTA-Panel la versión y lo que pasó con las actualizaciones. Si el panel no responde, las actualizaciones siguen igual.
+`#include <SureOTAPanel.h>` y `SureOTAPanel panel(ota);`. Avisa a SureOTA Pro la versión y lo que pasó con las actualizaciones. Si el panel no responde, las actualizaciones siguen igual.
 
 | Opción | Predeterminado | Para qué |
 |---|---|---|
@@ -89,7 +89,7 @@ Los errores y su solución están en [Problemas comunes](PROBLEMAS.md).
 | `rollout VERSION N` | Cambia a cuántos equipos les toca |
 | `withdraw VERSION` | Deja de ofrecer una versión |
 | `verify --public-key llave.pub.pem` | Comprueba firmas y archivos de la carpeta |
-| `upload --panel URL` | Sube a SureOTA-Panel lo que falte. `--version`, `--product`, `--hardware`, `--channel`. `SUREOTA_TOKEN` da el acceso sin preguntarlo |
+| `upload --panel URL` | Sube a SureOTA Pro lo que falte. `--version`, `--product`, `--hardware`, `--channel`. `SUREOTA_TOKEN` da el acceso sin preguntarlo |
 | `serve [--lan]` | Servidor de prueba |
 
 Todas menos `new` y `create-key` trabajan en la carpeta `publish/`; se cambia con `--dir`. `SUREOTA_KEYS` cambia la carpeta de llaves y `SUREOTA_PASSWORD` da la contraseña sin preguntarla (solo para pruebas automáticas).

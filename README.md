@@ -50,17 +50,17 @@ The new version starts **on trial** (ESP32). If it does not prove that it works,
 - **Any transport:** HTTP(S) included; SD, MQTT or BLE with a few lines.
 - **No interruptions:** you decide when it may install and restart.
 - **No special server:** you publish a folder of files.
-- **Optional dashboard:** [SureOTA Panel](#free-library-and-paid-panel) shows every board and its version (paid, coming soon).
+- **Optional dashboard:** [SureOTA Pro](#free-library-and-paid-panel) shows every board and its version (paid, coming soon).
 
 ## Free library and paid panel
 
-The library is free and complete: it signs, updates and rolls back without the panel. **[SureOTA Panel](https://flashstacks06.github.io/SureOTA/)** is a paid dashboard for when you have many boards and want to see what is happening.
+The library is free and complete: it signs, updates and rolls back without the panel. **[SureOTA Pro](https://flashstacks06.github.io/SureOTA/)** is a paid dashboard for when you have many boards and want to see what is happening.
 
-[![SureOTA Panel: list of boards with status, version and last event](docs/panel.png)](https://flashstacks06.github.io/SureOTA/)
+[![SureOTA Pro: list of boards with status, version and last event](docs/panel.png)](https://flashstacks06.github.io/SureOTA/)
 
 *Simulated boards.*
 
-| | SureOTA (this library) | SureOTA Panel |
+| | SureOTA (this library) | SureOTA Pro |
 |---|---|---|
 | Signatures, rollback on ESP32, percentages and channels | Yes | Yes, it uses the library |
 | Publishing | Files and terminal | Also from the browser |
@@ -134,7 +134,7 @@ Checked in December 2026, according to their own documentation:
 
 If you only want a page to upload a `.bin` at your desk, ElegantOTA is a better choice.
 
-**What SureOTA does not do:** differential updates, compressed firmware, `.bin` encryption, or ready-made MQTT/BLE transports. To see the state of every device there is [SureOTA Panel](#free-library-and-paid-panel).
+**What SureOTA does not do:** differential updates, compressed firmware, `.bin` encryption, or ready-made MQTT/BLE transports. To see the state of every device there is [SureOTA Pro](#free-library-and-paid-panel).
 
 ## License
 

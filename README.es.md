@@ -50,17 +50,17 @@ La versión nueva entra **a prueba** (ESP32). Si no demuestra que funciona, el e
 - **Cualquier medio:** HTTP(S) incluido; con unas líneas, también SD, MQTT o BLE.
 - **No interrumpe:** tú decides cuándo se puede instalar y reiniciar.
 - **Sin servidor especial:** se publica una carpeta de archivos.
-- **Panel opcional:** [SureOTA Panel](#librería-gratis-y-panel-de-pago) muestra todas tus placas y su versión (de pago, próximamente).
+- **Panel opcional:** [SureOTA Pro](#librería-gratis-y-panel-de-pago) muestra todas tus placas y su versión (de pago, próximamente).
 
 ## Librería gratis y panel de pago
 
-La librería es gratis y está completa: firma, actualiza y regresa a la versión anterior sin el panel. **[SureOTA Panel](https://flashstacks06.github.io/SureOTA/)** es un panel de pago para cuando tienes muchas placas y quieres ver qué está pasando.
+La librería es gratis y está completa: firma, actualiza y regresa a la versión anterior sin el panel. **[SureOTA Pro](https://flashstacks06.github.io/SureOTA/)** es un panel de pago para cuando tienes muchas placas y quieres ver qué está pasando.
 
-[![SureOTA Panel: lista de placas con su estado, versión y último suceso](docs/img/panel.png)](https://flashstacks06.github.io/SureOTA/)
+[![SureOTA Pro: lista de placas con su estado, versión y último suceso](docs/img/panel.png)](https://flashstacks06.github.io/SureOTA/)
 
 *Placas simuladas.*
 
-| | SureOTA (esta librería) | SureOTA Panel |
+| | SureOTA (esta librería) | SureOTA Pro |
 |---|---|---|
 | Firma, regreso en ESP32, porcentajes y canales | Sí | Sí, usa la librería |
 | Publicar | Archivos y terminal | También desde el navegador |
@@ -134,7 +134,7 @@ Revisado en diciembre de 2026, según su propia documentación:
 
 Si solo quieres una página para subir un `.bin` en tu mesa, ElegantOTA es mejor opción.
 
-**Lo que SureOTA no hace:** actualizaciones diferenciales, firmware comprimido, cifrado del `.bin`, ni transportes MQTT/BLE ya hechos. Para ver el estado de todos los equipos está [SureOTA Panel](#librería-gratis-y-panel-de-pago).
+**Lo que SureOTA no hace:** actualizaciones diferenciales, firmware comprimido, cifrado del `.bin`, ni transportes MQTT/BLE ya hechos. Para ver el estado de todos los equipos está [SureOTA Pro](#librería-gratis-y-panel-de-pago).
 
 ## Licencia
 

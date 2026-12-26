@@ -38,9 +38,9 @@ static const char ROOT[] = R"PEM(
 
 You can put several one after another. Include a spare: if your server changes authority and the device does not know the new one, it will no longer be able to download anything.
 
-## With SureOTA-Panel
+## With SureOTA Pro
 
-SureOTA-Panel is a separate server, with user and password, that stores the versions and shows which boards are online. Instead of copying the folder (requires 0.2.0):
+SureOTA Pro is a separate server, with user and password, that stores the versions and shows which boards are online. Instead of copying the folder (requires 0.2.0):
 
 ```bash
 python3 tools/sureota.py upload --panel https://panel.example.com

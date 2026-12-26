@@ -1,4 +1,4 @@
-// Opcional: avisa a SureOTA-Panel el estado de este equipo.
+// Opcional: avisa a SureOTA Pro el estado de este equipo.
 #pragma once
 #include "SureOTA.h"
 #include "sureota/reporter.h"

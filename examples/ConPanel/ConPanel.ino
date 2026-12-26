@@ -1,4 +1,4 @@
-// Actualizaciones desde SureOTA-Panel, que además muestra qué versión tiene cada equipo y cuáles están en línea.
+// Actualizaciones desde SureOTA Pro, que además muestra qué versión tiene cada equipo y cuáles están en línea.
 // El panel te da la dirección del manifiesto y el código de registro en la sección Productos.
 #include <SureOTAPanel.h>
 #if defined(ESP8266)

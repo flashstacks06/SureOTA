@@ -22,7 +22,7 @@ They all use throwaway keys. Never include a private key, not even a test one.
 | `src/sureota/crypto.*` | SHA-256 and signatures (mbedtls or BearSSL) |
 | `src/sureota/arduino.*` | HTTP(S) downloads and the `SureOTA` class |
 | `src/sureota/esp32.cpp`, `esp8266.cpp` | Flash, state and boot for each family |
-| `src/sureota/reporter.*`, `panel.cpp` | Optional reports to SureOTA-Panel |
+| `src/sureota/reporter.*`, `panel.cpp` | Optional reports to SureOTA Pro |
 | `tools/sureota.py` | Keys, signing and manifest |
 
 For another platform, implement `Flash`, `Source` and `Platform` from [`engine.h`](../../src/sureota/engine.h). The most delicate part: `Flash::abort()` must never leave the image active, even if it arrived complete.

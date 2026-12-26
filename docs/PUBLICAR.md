@@ -20,9 +20,9 @@ Debe responder `206` con `Content-Range`.
 
 Con esa misma orden de `curl`, los servidores de GitHub respondieron bien en diciembre de 2026. No se han probado desde una placa.
 
-## Con SureOTA-Panel
+## Con SureOTA Pro
 
-SureOTA-Panel es un servidor aparte, con usuario y contraseña, que guarda las versiones y muestra qué placas están en línea. En lugar de copiar la carpeta:
+SureOTA Pro es un servidor aparte, con usuario y contraseña, que guarda las versiones y muestra qué placas están en línea. En lugar de copiar la carpeta:
 
 ```bash
 python3 tools/sureota.py upload --panel https://panel.ejemplo.com

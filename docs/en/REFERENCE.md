@@ -63,7 +63,7 @@ Errors and how to fix them are in [Troubleshooting](TROUBLESHOOTING.md).
 
 ## Panel (optional, 0.2.0)
 
-`#include <SureOTAPanel.h>` and `SureOTAPanel panel(ota);`. Reports the version and what happened with updates to SureOTA-Panel. If the panel does not answer, updates carry on as usual.
+`#include <SureOTAPanel.h>` and `SureOTAPanel panel(ota);`. Reports the version and what happened with updates to SureOTA Pro. If the panel does not answer, updates carry on as usual.
 
 | Option | Default | What it is for |
 |---|---|---|
@@ -91,7 +91,7 @@ Errors and how to fix them are in [Troubleshooting](TROUBLESHOOTING.md).
 | `rollout VERSION N` | Changes the percentage of devices that get it |
 | `withdraw VERSION` | Stops offering a version |
 | `verify --public-key key.pub.pem` | Checks the folder's signatures and files |
-| `upload --panel URL` | Uploads what is missing to SureOTA-Panel. `--version`, `--product`, `--hardware`, `--channel` |
+| `upload --panel URL` | Uploads what is missing to SureOTA Pro. `--version`, `--product`, `--hardware`, `--channel` |
 | `serve [--lan]` | Test server; `--lan` makes it visible on your network, `--port` sets the port |
 
 | Option of `sign` | Meaning |
