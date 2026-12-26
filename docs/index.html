@@ -5,75 +5,236 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SureOTA Panel: see and update all your ESP32 boards</title>
 <meta name="description" content="Self-hosted dashboard for ESP32 and ESP8266 fleets: signed updates, percentage rollout and the state of every board. One payment, unlimited boards.">
+<meta name="theme-color" content="#0a2f7a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b6bcb'/%3E%3Cpath d='M11.5 15.500L15 19l6-7' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preload" href="saira.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root { color-scheme: light dark; --bg: light-dark(#f3f6f8, #0d1820); --card: light-dark(#fff, #14232e); --ink: light-dark(#10212e, #e8eff4); --soft: light-dark(#4a5a67, #a3b4c1); --line: light-dark(#d3dde4, #2a3d4b); --blue: light-dark(#0b6bcb, #6cb2ff); --on-blue: light-dark(#fff, #06182a); }
+@font-face { font-family: Saira; src: url(saira.woff2) format("woff2"); font-weight: 400 800; font-stretch: 75% 125%; font-display: swap; }
+/* Soldermask, copper under it, gold pads, silkscreen. */
+:root { color-scheme: dark; --mask: #0a2f7a; --deep: #072259; --copper: #1c4ea8; --gold: #f2bd52; --silk: #f1f6ff; --dim: #b9cdf2; --live: #6df2b0; --fault: #ff8f7d; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 system-ui, sans-serif; }
-main { max-width: 1040px; margin: auto; padding: 3.5rem 1.25rem; display: grid; gap: 3.5rem; }
-h1 { font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 1rem; max-width: 17ch; }
-h2 { font-size: 1.5rem; margin: 0 0 1rem; }
-p { margin: 0 0 1rem; max-width: 65ch; }
-a { color: var(--blue); }
-.soft { color: var(--soft); }
-img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
-.buy { display: inline-block; background: var(--blue); color: var(--on-blue); padding: .8rem 1.5rem; border-radius: 10px; font-weight: 700; text-decoration: none; }
-.buy:not([href]) { background: var(--line); color: var(--ink); }
-ul { padding-left: 1.2rem; margin: 0 0 1.25rem; }
-li { margin: .4rem 0; }
-.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; }
-.plan { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.75rem; }
-.price { font-size: 2.4rem; font-weight: 800; line-height: 1.1; margin-bottom: .25rem; }
-dt { font-weight: 700; margin-top: 1.25rem; }
-dd { margin: .25rem 0 0; max-width: 65ch; }
-:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--mask); color: var(--silk); font: 400 1.0625rem/1.6 Saira, system-ui, sans-serif; }
+.wrap { max-width: 1220px; margin: auto; padding-inline: 1.5rem; }
+h1, h2 { font-stretch: 118%; font-weight: 700; line-height: 1.08; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.3rem, 4.6vw, 3.7rem); }
+h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); }
+h3 { font-size: 1.15rem; font-weight: 700; margin: 0; }
+p { margin: 0; max-width: 62ch; }
+a { color: var(--gold); text-underline-offset: .2em; }
+code { font: .9em ui-monospace, Menlo, Consolas, monospace; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+.dim { color: var(--dim); }
+
+.top { display: flex; align-items: center; gap: 1.75rem; padding-block: 1.25rem; }
+.brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-stretch: 112%; font-size: 1.15rem; margin-right: auto; }
+.brand svg { width: 30px; }
+.top a { color: var(--silk); text-decoration: none; }
+.top a:hover { text-decoration: underline; }
+
+.buy, .alt { display: inline-block; padding: .8rem 1.5rem; font-weight: 700; border-radius: 4px; }
+.buy { background: var(--gold); color: #1d1500; text-decoration: none; }
+.buy:not([href]) { background: transparent; color: var(--dim); box-shadow: inset 0 0 0 2px var(--copper); }
+.alt { color: #1d1500; background: var(--gold); text-decoration: none; }
+.alt:hover, .buy[href]:hover { background: #ffd27a; }
+.acts { display: flex; flex-wrap: wrap; gap: .9rem; }
+
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 3.5rem; align-items: center; padding-block: 2.5rem 5rem; }
+.pitch { display: grid; gap: 1.6rem; }
+.pitch p { font-size: 1.2rem; }
+
+.board { background: var(--deep); border-radius: 18px; padding: 1.5rem; position: relative; }
+.board svg { display: block; width: 100%; height: auto; }
+.trace { fill: none; stroke: var(--copper); stroke-width: 2; }
+.pad { fill: var(--deep); stroke: var(--gold); stroke-width: 2.5; }
+.chip .body { fill: var(--mask); stroke: #5d8ade; stroke-width: 1.5; transition: fill .3s, stroke .3s; }
+.chip .ant { fill: none; stroke: #5d8ade; stroke-width: 1.5; transition: stroke .3s; }
+.chip .led { fill: #5d8ade; transition: fill .3s; }
+.chip.trial .body { fill: var(--gold); stroke: var(--gold); } .chip.trial :is(.ant) { stroke: #1d1500; } .chip.trial .led { fill: #1d1500; }
+.chip.live .body { fill: var(--live); stroke: var(--live); } .chip.live .ant { stroke: #05351f; } .chip.live .led { fill: #05351f; }
+.chip.fault .body { fill: var(--fault); stroke: var(--fault); } .chip.fault .ant { stroke: #400f07; } .chip.fault .led { fill: #400f07; }
+.controls { display: grid; gap: .9rem; margin-top: 1.25rem; }
+.controls label { font-weight: 600; }
+.slide { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; align-items: baseline; }
+.slide output { font-size: 1.7rem; font-weight: 700; font-stretch: 112%; font-variant-numeric: tabular-nums; line-height: 1; }
+.slide input { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; accent-color: var(--gold); cursor: pointer; }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .6rem 1.25rem; align-items: center; }
+.row label { display: flex; gap: .55rem; align-items: center; cursor: pointer; min-height: 32px; }
+.row input { width: 20px; height: 20px; accent-color: var(--fault); margin: 0; }
+.row button { font: inherit; font-weight: 600; color: var(--silk); background: none; border: 0; padding: .3rem 0; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+#say { min-height: 3.2em; }
+
+.deep { background: var(--deep); }
+section { padding-block: 5rem; }
+.shots { display: grid; gap: 2rem; }
+.shots figure { margin: 0; }
+.shots img { width: 100%; height: auto; display: block; border-radius: 8px; }
+figcaption { margin-top: .7rem; color: var(--dim); }
+.pair img { aspect-ratio: 3 / 2; object-fit: cover; object-position: top; }
+.pair { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 2.5rem; align-items: center; }
+.pair > div { display: grid; gap: 1.5rem; }
+
+.path { list-style: none; margin: 3rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.path li { position: relative; padding: 2.6rem 1.75rem 0 0; }
+.path li::before { content: ""; position: absolute; top: 9px; left: 0; right: 0; height: 3px; background: var(--copper); }
+.path li:last-child::before { right: auto; width: 9px; }
+.path li::after { content: ""; position: absolute; top: 0; left: 0; width: 21px; height: 21px; border-radius: 50%; background: var(--deep); border: 5px solid var(--gold); }
+.path p { margin-top: .4rem; color: var(--dim); }
+
+pre { margin: 0; background: var(--deep); border-radius: 8px; padding: 1.4rem 1.5rem; overflow-x: auto; font: .95rem/1.8 ui-monospace, Menlo, Consolas, monospace; }
+.start { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 3rem; align-items: center; }
+.start > div { display: grid; gap: 1rem; }
+
+.offer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; margin-top: 2.5rem; align-items: start; }
+.price { font-size: clamp(3.2rem, 8vw, 5.5rem); font-weight: 800; font-stretch: 118%; line-height: 1; margin-bottom: .6rem; }
+.offer ul { margin: 0 0 1.75rem; padding: 0; list-style: none; }
+.offer li { padding: .7rem 0; border-top: 2px solid var(--copper); }
+.free { margin-top: 3rem; }
+
+dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.25rem 3rem; margin: 2.5rem 0 0; }
+dt { font-weight: 700; font-size: 1.1rem; }
+dd { margin: .35rem 0 0; color: var(--dim); }
+footer { padding-block: 2rem; display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; }
+
+@media (max-width: 900px) {
+  .hero, .pair, .start, .offer { grid-template-columns: minmax(0, 1fr); gap: 2.25rem; }
+  .hero { padding-block: 1.25rem 3.5rem; }
+  section { padding-block: 3.5rem; }
+  .path { grid-template-columns: 1fr; margin-top: 2rem; }
+  .path li { padding: 0 0 2rem 2.5rem; }
+  .path li::before { top: 9px; bottom: -9px; left: 9px; right: auto; width: 3px; height: auto; }
+  .path li:last-child::before { display: none; }
+  dl { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) { .top a:not(:last-child) { display: none; } .board { margin-inline: -.75rem; padding: 1rem; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
 <body>
-<main>
-<header>
-<h1>See and update all your ESP32 boards</h1>
-<p>SureOTA Panel shows which version each board runs, which ones are online and what failed. Release to 10% first, then to everyone. It runs on your own server.</p>
-<p><a class="buy" data-buy>Coming soon</a></p>
+<header class="wrap top">
+<div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3L27 7V15c0 7-5 11-11 14C10 26 5 22 5 15V7Z" fill="#f2bd52"/><path d="M10.500 15.500L15 20l7-8" fill="none" stroke="#072259" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>SureOTA</div>
+<a href="#panel">Panel</a><a href="#price">Price</a><a href="https://github.com/flashstacks06/SureOTA">GitHub</a>
 </header>
-<figure style="margin:0"><img src="panel.png" width="2240" height="1720" alt="Board list with status, version, product and last event"><figcaption class="soft">Simulated boards.</figcaption></figure>
-<section>
-<h2>What the panel does</h2>
-<ul>
-<li><b>Every board at a glance:</b> version, signal, memory, history and failures.</li>
-<li><b>Percentage rollout:</b> start small, pause or withdraw a version with one button.</li>
-<li><b>Safe if the panel is broken into:</b> boards only install what you signed with a key that never leaves your computer.</li>
-<li><b>Ready-to-flash code:</b> each product gives you a complete sketch to copy.</li>
-<li><b>Easy to run:</b> Node.js 24, no packages to install, no third-party services.</li>
-<li>English and Spanish, light and dark.</li>
-</ul>
-</section>
-<section>
-<h2>Pricing</h2>
-<div class="plans">
-<div class="plan"><h2>SureOTA library</h2><p class="price">Free</p><p class="soft">MIT license</p>
-<ul><li>Mandatory signatures</li><li>Automatic rollback on ESP32</li><li>Percentage rollout and channels</li><li>Any file server</li></ul>
-<a href="https://github.com/flashstacks06/SureOTA">Get it on GitHub</a></div>
-<div class="plan"><h2>SureOTA Panel</h2><p class="price">US$149</p><p class="soft">One payment, plus tax where it applies</p>
-<ul><li>Full source code, for one company</li><li>Unlimited boards and products</li><li>12 months of updates</li><li>Keep using it forever</li></ul>
-<a class="buy" data-buy>Coming soon</a></div>
+<main>
+<div class="wrap hero">
+<div class="pitch">
+<h1>Update every ESP32 you have out there</h1>
+<p>Send a new version to a few boards, watch how it goes, then release it to the rest. If it crashes, each ESP32 goes back to the version that worked.</p>
+<div class="acts"><a class="alt" href="https://github.com/flashstacks06/SureOTA#quick-start">Start with the free library</a><a class="buy" data-buy>Panel coming soon</a></div>
+</div>
+<div class="board">
+<svg id="fleet" viewBox="0 0 560 420" role="img" aria-label="Simulation of 100 boards receiving an update"></svg>
+<div class="controls">
+<div class="slide"><label for="pct">Release version 1.2.0 to</label><output id="num" for="pct">0%</output><input id="pct" type="range" min="0" max="100" step="5" value="0"></div>
+<div class="row"><label><input id="bad" type="checkbox">Make this version crash</label><button id="again" type="button">Start over</button></div>
+<p id="say" class="dim" role="status">All 100 boards run 1.1.0. Move the slider to update some.</p>
+</div>
+</div>
+</div>
+
+<section class="deep" id="panel">
+<div class="wrap shots">
+<h2>Know what every board is running</h2>
+<figure><img src="panel.png" width="2240" height="1720" alt="The panel's board list: name, status, version, product and last event of each board"><figcaption>Version, connection and last event of each board. These boards are simulated.</figcaption></figure>
+<div class="pair">
+<figure><img src="versions.png" width="2240" height="1720" loading="lazy" alt="The panel's versions page: progress of each version and buttons to change the percentage, stop or withdraw it"></figure>
+<div>
+<div><h3>Stop a bad release</h3><p class="dim">Stop a version and no other board installs it. See how many have it and on how many it failed.</p></div>
+<div><h3>Copy, paste, flash</h3><p class="dim">Each product gives you a complete sketch with its address and public key already filled in.</p></div>
+<div><h3>Yours to run</h3><p class="dim">It runs on your server with Node.js 24. No packages to install and no third-party services. In English and Spanish, light and dark.</p></div>
+</div>
+</div>
 </div>
 </section>
+
 <section>
-<h2>Questions</h2>
+<div class="wrap">
+<h2>A stolen server cannot take your boards</h2>
+<ol class="path">
+<li><h3>You sign</h3><p>On your computer, with a key that never leaves it.</p></li>
+<li><h3>The server delivers</h3><p>It only stores files. It cannot create a version your boards would accept.</p></li>
+<li><h3>The board checks</h3><p>It verifies the signature before erasing anything.</p></li>
+<li><h3>The version proves itself</h3><p>On ESP32 it must work for 30 seconds in a row, or the board goes back.</p></li>
+</ol>
+</div>
+</section>
+
+<section class="deep">
+<div class="wrap start">
+<div><h2>A board ready for updates in four commands</h2><p class="dim">The library is free. <code>new</code> creates your key and a project ready to flash.</p><p><a href="https://github.com/flashstacks06/SureOTA#quick-start">Read the quick start</a></p></div>
+<pre tabindex="0" aria-label="Commands" style="background:var(--mask)">git clone https://github.com/flashstacks06/SureOTA.git
+python3 SureOTA/tools/sureota.py new my-product
+cd my-product
+pio run -t upload -t monitor</pre>
+</div>
+</section>
+
+<section id="price">
+<div class="wrap">
+<h2>Pay once for the panel</h2>
+<div class="offer">
+<div><p class="price">US$149</p><p class="dim">Plus tax where it applies.</p><p class="free">The <a href="https://github.com/flashstacks06/SureOTA">SureOTA library</a> is free, with an MIT license. It signs, updates and rolls back without the panel.</p></div>
+<div><ul><li>Unlimited boards and products</li><li>Full source code, for one company</li><li>12 months of updates</li><li>Keep using your version forever</li></ul><a class="buy" data-buy>Panel coming soon</a></div>
+</div>
+</div>
+</section>
+
+<section class="deep">
+<div class="wrap">
+<h2>Before you buy</h2>
 <dl>
-<dt>How do I receive it?</dt><dd>After paying, you connect your GitHub account and get an invitation to the private repository.</dd>
-<dt>Is there a license key or activation?</dt><dd>No. The panel never contacts us and keeps working if we disappear.</dd>
-<dt>What happens after 12 months?</dt><dd>Your access to new versions ends. The version you have is yours to keep using.</dd>
-<dt>Can I use it for my customers' boards?</dt><dd>Yes, if your company runs the panel. You cannot resell it or give away its code. See the <a href="license.html">license</a>.</dd>
-<dt>Has it been tested on real boards?</dt><dd>Not yet. The engine and the panel have automated tests, and rollback was tested in Espressif's ESP32 emulator. Tests on physical boards are still pending.</dd>
-<dt>Does the ESP8266 roll back too?</dt><dd>No, its hardware layout keeps no previous copy. Signatures, percentages and the panel are designed to work the same.</dd>
+<div><dt>Has it been tested on real boards?</dt><dd>Not yet. The engine and the panel have automated tests, and rollback was tested in Espressif's ESP32 emulator. Tests on physical boards are still pending.</dd></div>
+<div><dt>Does the ESP8266 go back too?</dt><dd>No. It keeps no copy of the previous version. Signatures and percentages are designed to work the same.</dd></div>
+<div><dt>How do I receive it?</dt><dd>After paying, you connect your GitHub account and get an invitation to the private repository.</dd></div>
+<div><dt>Is there a license key or activation?</dt><dd>No. The panel never contacts us and keeps working if we disappear.</dd></div>
+<div><dt>What happens after 12 months?</dt><dd>Your access to new versions ends. The version you have is yours to keep using.</dd></div>
+<div><dt>Can I use it for my customers' boards?</dt><dd>Yes, if your company runs the panel. You cannot resell it or give away its code. See the <a href="license.html">license</a>.</dd></div>
 </dl>
+</div>
 </section>
 </main>
+<footer class="wrap"><a href="https://github.com/flashstacks06/SureOTA">GitHub</a><a href="https://github.com/flashstacks06/SureOTA/blob/main/docs/en/GUIDE.md">Guide</a><a href="license.html">Panel license</a></footer>
 <script>
-// Paste the Polar checkout link here to open the sale. Empty = "Coming soon".
+// Paste the Polar checkout link here to open the sale. Empty = "Panel coming soon".
 const CHECKOUT = "";
-if (CHECKOUT) for (const a of document.querySelectorAll("[data-buy]")) { a.href = CHECKOUT; a.textContent = "Buy for US$149"; }
+if (CHECKOUT) for (const a of document.querySelectorAll("[data-buy]")) { a.href = CHECKOUT; a.textContent = "Buy the panel for US$149"; }
+
+// Simulation: 100 boards on one bus. A board that confirmed a version keeps it even if you lower the percentage, as in the real thing.
+const $ = (id) => document.getElementById(id), svg = $("fleet"), COLS = 20, ROWS = 5;
+let out = '<path class="trace" d="M14 14H546"/>';
+for (let c = 0; c < COLS; c++) { const x = 22 + c * 27.2; out += `<path class="trace" d="M${x} 14V400"/><circle class="pad" cx="${x}" cy="14" r="5"/>`; }
+for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) out += `<g class="chip" transform="translate(${22 + c * 27.2 - 10} ${38 + r * 76})"><rect class="body" width="20" height="54" rx="2.500"/><path class="ant" d="M4 14V5h4v7h4V5h4v9"/><circle class="led" cx="10" cy="44" r="3"/></g>`;
+svg.innerHTML = out;
+const chips = [...svg.querySelectorAll(".chip")].map((el, i) => ({ el, state: "", turn: (i * 37 + 11) % 100 }));
+let run = 0;
+const set = (b, s) => { b.state = s; b.el.setAttribute("class", "chip " + s); };
+const later = (ms, fn) => { const mine = run; setTimeout(() => mine === run && fn(), ms); };
+const many = (n) => (n === 1 ? "1 board" : `${n} boards`);
+function tell() {
+  const n = (s) => chips.filter((b) => b.state === s).length, live = n("live"), trial = n("trial"), back = chips.filter((b) => b.back).length;
+  $("say").textContent = trial ? `${many(trial)} trying 1.2.0…`
+    : back ? `1.2.0 crashed on ${many(back)}. They all went back to 1.1.0; the rest never got it.`
+    : live === 100 ? "All 100 boards run 1.2.0."
+    : live ? `${many(live)} ${live === 1 ? "runs" : "run"} 1.2.0. The other ${100 - live} stay on 1.1.0.` : "All 100 boards run 1.1.0. Move the slider to update some.";
+}
+function release() {
+  const p = +$("pct").value, crash = $("bad").checked;
+  $("num").textContent = p + "%";
+  for (const b of chips) if (b.turn < p && !b.state && !b.back) {
+    set(b, "trial");
+    later(900 + b.turn * 7, () => {
+      if (!crash) { set(b, "live"); return tell(); }
+      set(b, "fault");
+      later(900, () => { set(b, ""); b.back = true; tell(); });
+    });
+  }
+  tell();
+}
+function reset(p) { run++; for (const b of chips) { b.back = false; set(b, ""); } $("pct").value = p; release(); }
+$("pct").addEventListener("input", release);
+$("bad").addEventListener("change", () => reset(+$("pct").value || 25));
+$("again").addEventListener("click", () => { $("bad").checked = false; reset(0); });
+later(700, () => { if ($("pct").value === "0") reset(10); });
 </script>
 </body>
 </html>
