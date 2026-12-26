@@ -229,6 +229,8 @@ def compilar(t, mbed):
     def uno(f):
         o = t / (f.stem + ".o")
         r = subprocess.run([os.environ.get("CXX", "c++"), "-std=gnu++11", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined",
+                            # GCC da un aviso falso dentro de ArduinoJson; clang no conoce esa opción
+                            "-Wno-unknown-warning-option", "-Wno-maybe-uninitialized",
                             "-isystem", str(DEPS), "-isystem", str(mbed / "include"), "-c", str(f), "-o", str(o)])
         return r.returncode, str(o)
     fuentes = [RAIZ / "src/sureota/engine.cpp", RAIZ / "src/sureota/crypto.cpp", RAIZ / "test/test_engine.cpp"]
