@@ -86,6 +86,7 @@ Errors and how to fix them are in [Troubleshooting](TROUBLESHOOTING.md).
 | Command | What it does |
 |---|---|
 | `new NAME [--board esp32dev]` | Creates a complete PlatformIO project in the folder `NAME`, ready to flash. Reuses the key if it exists |
+| `new NAME --arduino` | The same, as an Arduino IDE sketch. Here `--board` is only the name of your board in the identity (`board-v1` if omitted) |
 | `create-key NAME [--out file.h]` | Creates a key in `~/.sureota`; `--out` writes the C++ header |
 | `sign FILE --key NAME` | Signs and adds to the manifest |
 | `rollout VERSION N` | Changes the percentage of devices that get it |

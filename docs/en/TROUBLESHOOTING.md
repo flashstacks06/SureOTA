@@ -45,4 +45,8 @@ Print the error with `sureota::errorText(e)`.
 
 **It says the `.bin` "does not contain" the key.** You compiled with a different key header, or the key is not in `c.keys`.
 
+**The Arduino IDE says "Falta ota_key.h" (missing).** The examples do not include a key: save the example in your own folder and create yours. See [Arduino IDE](ARDUINO_IDE.md).
+
+**It says it is "the image of the whole flash".** You signed the `.merged.bin`. Sign the one that ends in `.ino.bin`.
+
 **The ESP8266 restarts during the HTTPS download.** Usually it is out of memory. Look at `ESP.getFreeHeap()`; if your server supports small TLS fragments (MFLN), lower `tlsRxBuffer`.

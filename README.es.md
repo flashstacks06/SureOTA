@@ -10,7 +10,7 @@ Librería de Arduino para actualizar equipos por internet sin miedo a dejarlos i
 
 ## Inicio rápido
 
-Necesitas [PlatformIO](https://docs.platformio.org/en/latest/core/installation/index.html), Python 3.8+ y `openssl`.
+Con Arduino IDE, sigue [esta guía](docs/ARDUINO_IDE.md). Con [PlatformIO](https://docs.platformio.org/en/latest/core/installation/index.html) necesitas Python 3.8+ y `openssl`.
 
 ```bash
 git clone https://github.com/flashstacks06/SureOTA.git
@@ -105,6 +105,7 @@ En todos los ESP32 hace falta una tabla de particiones con **dos** espacios de a
 | | |
 |---|---|
 | [Guía paso a paso](docs/GUIA.md) | De cero a tu primera actualización |
+| [Arduino IDE](docs/ARDUINO_IDE.md) | Instalar la librería, exportar el `.bin` y mandar tu primera actualización |
 | [Publicar](docs/PUBLICAR.md) | Dónde subir los archivos, porcentajes, canales, retirar una versión |
 | [Prueba y regreso](docs/REGRESO.md) | Cómo decide si la versión nueva funciona |
 | [Recetas](docs/RECETAS.md) | SD, MQTT, BLE, portal local, cambio de llave, archivos, watchdog |

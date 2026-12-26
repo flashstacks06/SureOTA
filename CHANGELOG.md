@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.3.0
+
+- `sureota.py new NOMBRE --arduino`: crea un sketch listo para Arduino IDE. Guía nueva en español e inglés.
+- **Corrección:** `sign` rechaza el `.merged.bin` que exporta Arduino IDE. En ESP32-C3 y S3 lo firmaba como si fuera válido.
+- Los ejemplos explican cómo crear `ota_key.h` cuando falta.
+- Ejemplos `Minimo` y `PortalLocal`: en ESP8266 preparan LittleFS, donde se guarda el estado.
+- `keywords.txt`: colores en Arduino IDE.
+
 ## 0.2.0
 
 - `sureota.py new`: crea un proyecto completo, listo para grabar.

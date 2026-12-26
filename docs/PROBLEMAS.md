@@ -45,4 +45,8 @@ Muestra el error con `sureota::errorText(e)`.
 
 **Dice que el `.bin` «does not contain» la llave.** Compilaste con otro `ota_key.h`, o la llave no está en `c.keys`.
 
+**Arduino IDE dice «Falta ota_key.h».** Los ejemplos no traen llave: guarda el ejemplo en tu carpeta y crea la tuya. Ver [Arduino IDE](ARDUINO_IDE.md).
+
+**Dice que es «the image of the whole flash».** Firmaste el `.merged.bin`. Firma el que termina en `.ino.bin`.
+
 **El ESP8266 se reinicia durante la descarga HTTPS.** Suele ser falta de memoria. Mira `ESP.getFreeHeap()`; si tu servidor admite fragmentos TLS chicos (MFLN), baja `tlsRxBuffer`.

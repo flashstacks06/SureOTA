@@ -7,7 +7,11 @@
 #else
 #include <WiFi.h>
 #endif
+#if __has_include("ota_key.h")
 #include "ota_key.h"
+#else
+#error "Falta ota_key.h: guarda este ejemplo en tu carpeta y crea la llave con: sureota.py create-key mi-producto --out CARPETA_DEL_SKETCH/ota_key.h"
+#endif
 
 static const char* RAIZ = nullptr;  // certificado raíz de tu panel (PEM)
 

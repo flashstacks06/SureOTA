@@ -84,6 +84,7 @@ Los errores y su solución están en [Problemas comunes](PROBLEMAS.md).
 | Orden | Qué hace |
 |---|---|
 | `new NOMBRE [--board esp32dev]` | Crea un proyecto completo de PlatformIO en la carpeta `NOMBRE`, listo para grabar. Si la llave ya existe, la reutiliza |
+| `new NOMBRE --arduino` | Lo mismo, como sketch de Arduino IDE. Aquí `--board` solo es el nombre de tu placa en la identidad (`board-v1` si no lo pones) |
 | `create-key NOMBRE [--out archivo.h]` | Crea una llave en `~/.sureota` |
 | `sign ARCHIVO --key NOMBRE` | Firma y agrega al manifiesto. `--channel`, `--rollout`, `--notes`, `--min-from`, `--url-base`, `--fs` |
 | `rollout VERSION N` | Cambia a cuántos equipos les toca |

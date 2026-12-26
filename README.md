@@ -10,7 +10,7 @@ Arduino library for updating devices over the internet without the fear of brick
 
 ## Quick start
 
-You need [PlatformIO](https://docs.platformio.org/en/latest/core/installation/index.html), Python 3.8+ and `openssl`.
+With the Arduino IDE, follow [this guide](docs/en/ARDUINO_IDE.md). With [PlatformIO](https://docs.platformio.org/en/latest/core/installation/index.html) you need Python 3.8+ and `openssl`.
 
 ```bash
 git clone https://github.com/flashstacks06/SureOTA.git
@@ -105,6 +105,7 @@ Every ESP32 needs a partition table with **two** app slots (`ota_0` and `ota_1`)
 | | |
 |---|---|
 | [Step-by-step guide](docs/en/GUIDE.md) | From zero to your first update |
+| [Arduino IDE](docs/en/ARDUINO_IDE.md) | Install the library, export the `.bin` and send your first update |
 | [Publishing](docs/en/PUBLISHING.md) | Where to upload, percentages, channels, withdrawing a version |
 | [Trial and rollback](docs/en/ROLLBACK.md) | How it decides whether the new version works |
 | [Recipes](docs/en/RECIPES.md) | SD, MQTT, BLE, local portal, key rotation, file images, watchdog |

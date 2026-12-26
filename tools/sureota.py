@@ -2,6 +2,7 @@
 """SureOTA: creates keys, signs versions and builds the folder you publish. Needs only Python 3.8+ and openssl.
 
   sureota.py new NAME [--board esp32dev]    complete PlatformIO project, ready to flash (start here)
+  sureota.py new NAME --arduino             the same, as an Arduino IDE sketch
   sureota.py create-key NAME [--out src/ota_key.h]
   sureota.py sign FIRMWARE.bin --key NAME [--rollout 100] [--channel stable] [--dir publish] ...
   sureota.py sign FILES.bin --key NAME --fs --product P --hardware H --version 1.2.3
@@ -228,8 +229,10 @@ def ip_local():
 
 
 def nuevo(a):
-    carpeta, placa = Path(a.nombre), a.board
+    carpeta, placa = Path(a.nombre), a.board or ("board-v1" if a.arduino else "esp32dev")
     privada, publica = rutas_llave(a.nombre)
+    if a.arduino and not re.match(r"[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?\Z", a.nombre):
+        error("an Arduino sketch name must start with a letter, a number or _ and cannot end with a dot.")
     if not re.match(r"[A-Za-z0-9._-]{1,64}\Z", placa):
         error(f"invalid board: {placa}")
     if re.search(r"esp32-?_?h2", placa, re.I):
@@ -254,17 +257,38 @@ def nuevo(a):
     def llenar(texto):
         return re.sub("|".join(datos), lambda m: datos[m[0]], texto)
 
-    escribir(carpeta / "platformio.ini", llenar(INI))
-    escribir(carpeta / ".gitignore", ".pio/\npublish/\nsrc/wifi_config.h\n")
-    escribir(carpeta / "src" / "ota_key.h", cabecera(a.nombre))
-    escribir(carpeta / "src" / "wifi_config.h", llenar(WIFI))
-    escribir(carpeta / "src" / "main.cpp", llenar(PRINCIPAL))
+    # Arduino IDE exige que el .ino se llame como su carpeta y que lo demás esté a su lado.
+    codigo = carpeta if a.arduino else carpeta / "src"
+    principal = codigo / (f"{a.nombre}.ino" if a.arduino else "main.cpp")
+    if a.arduino:
+        escribir(carpeta / ".gitignore", "build/\npublish/\nwifi_config.h\n")
+    else:
+        escribir(carpeta / "platformio.ini", llenar(INI))
+        escribir(carpeta / ".gitignore", ".pio/\npublish/\nsrc/wifi_config.h\n")
+    escribir(codigo / "ota_key.h", cabecera(a.nombre))
+    escribir(codigo / "wifi_config.h", llenar(WIFI))
+    escribir(principal, llenar(PRINCIPAL))
     yo = Path(__file__).resolve()
     yo = ("python" if os.name == "nt" else "python3") + (f' "{yo}"' if " " in str(yo) else f" {yo}")
-    falta = ([] if preguntar else ["your Wi-Fi in src/wifi_config.h"]) + ([] if ip else ["this computer's address in src/main.cpp"])
-    print(f"""
-Project created in {carpeta}/{chr(10) + "Before flashing, put " + " and ".join(falta) + "." if falta else ""}
+    falta = ([] if preguntar else [f"your Wi-Fi in {(codigo / 'wifi_config.h').relative_to(carpeta)}"]) + ([] if ip else [f"this computer's address in {principal.relative_to(carpeta)}"])
+    print(f"\nProject created in {carpeta}/" + (f"\nBefore flashing, put {' and '.join(falta)}." if falta else ""))
+    final = ("The board updates itself over Wi-Fi within a minute. It must be on the same network as this computer"
+             + (f" ({ip})." if ip else "."))
+    if a.arduino:
+        print(f"""
+1. In the Arduino IDE open {principal.resolve()}, choose your board and port, and press Upload (by cable, once).
+   ESP32: in Tools > Partition Scheme choose one with OTA (not "Huge APP" nor "No OTA").
+   Leave the Serial Monitor open at 115200.
 
+2. Publish an update. Change "1.0.0" to "1.1.0" in the sketch, choose Sketch > Export Compiled Binary and then, in a terminal
+   (BOARD is the folder that the IDE created inside build/):
+     cd {carpeta}
+     {yo} sign build/BOARD/{a.nombre}.ino.bin --key {a.nombre}
+     {yo} serve --lan
+
+{final}""")
+        return
+    print(f"""
 1. Flash the board by cable (once) and leave the monitor open:
      cd {carpeta}
      pio run -t upload -t monitor
@@ -275,7 +299,7 @@ Project created in {carpeta}/{chr(10) + "Before flashing, put " + " and ".join(f
      {yo} sign .pio/build/{placa}/firmware.bin --key {a.nombre}
      {yo} serve --lan
 
-The board updates itself over Wi-Fi within a minute. It must be on the same network as this computer{f" ({ip})" if ip else ""}.""")
+{final}""")
 
 
 def firma_ok(publica, datos, firma):
@@ -348,6 +372,9 @@ def firmar(a):
         if not (producto and hardware and version):
             error("--fs requires --product, --hardware and --version.")
     else:
+        # Tabla de particiones en 0x8000: es la flash completa (.merged.bin). En C3, S3 y otros también empieza con 0xE9.
+        if contenido[0x8000:0x8002] == contenido[0x8020:0x8022] == b"\xaa\x50":
+            error("this is the image of the whole flash (.merged.bin), only for flashing by cable. Sign the one that ends in .ino.bin.")
         if contenido[:1] != b"\xe9":
             error("this is not ESP32/ESP8266 firmware. For a file system image (LittleFS/SPIFFS) use --fs.")
         ids = set(IDENTIDAD.findall(contenido))
@@ -550,7 +577,9 @@ def main():
 
     c = s.add_parser("new", help="complete project, ready to flash")
     c.add_argument("nombre", metavar="NAME", help="product name; also the folder and the key")
-    c.add_argument("--board", default="esp32dev", help="PlatformIO board id, e.g. esp32-s3-devkitc-1, esp32-c3-devkitm-1, d1_mini (default: esp32dev)")
+    c.add_argument("--board", help="PlatformIO board id, e.g. esp32-s3-devkitc-1, esp32-c3-devkitm-1, d1_mini (default: esp32dev). "
+                   "With --arduino it is only the name that identifies your hardware (default: board-v1)")
+    c.add_argument("--arduino", action="store_true", help="create an Arduino IDE sketch instead of a PlatformIO project")
     c.set_defaults(f=nuevo)
 
     c = s.add_parser("create-key")

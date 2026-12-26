@@ -5,13 +5,18 @@
 #if defined(ESP8266)
 #include <ESP8266WebServer.h>
 #include <ESP8266WiFi.h>
+#include <LittleFS.h>
 using Servidor = ESP8266WebServer;
 #else
 #include <WebServer.h>
 #include <WiFi.h>
 using Servidor = WebServer;
 #endif
+#if __has_include("ota_key.h")
 #include "ota_key.h"
+#else
+#error "Falta ota_key.h: guarda este ejemplo en tu carpeta y crea la llave con: sureota.py create-key mi-producto --out CARPETA_DEL_SKETCH/ota_key.h"
+#endif
 
 const char* USUARIO = "admin";
 const char* CLAVE = "";  // obligatoria: vacía, el portal no se enciende
@@ -73,6 +78,9 @@ void recibir() {
 
 void setup() {
   Serial.begin(115200);
+#if defined(ESP8266)
+  LittleFS.begin();  // antes que ota.begin(): ahí se guarda el estado
+#endif
   WiFi.mode(WIFI_STA);
   WiFi.begin("TU_RED", "TU_CLAVE");
 

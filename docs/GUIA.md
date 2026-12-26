@@ -20,7 +20,7 @@ framework = arduino
 lib_deps = symlink:///ruta/a/SureOTA
 ```
 
-En ESP8266 usa `platform = espressif8266` y tu placa. En Arduino IDE, copia la carpeta a `Arduino/libraries` e instala **ArduinoJson 7** desde el gestor de librerías.
+En ESP8266 usa `platform = espressif8266` y tu placa. Si usas Arduino IDE, sigue [su guía](ARDUINO_IDE.md).
 
 ## 2. Crea tu llave
 

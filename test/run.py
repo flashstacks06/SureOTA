@@ -187,6 +187,9 @@ def preparar(t):
     rechaza(firmware("1.1.0", "uno"), "--channel", "a/b")
     rechaza(firmware("1.1.0", "dos"))  # no lleva la llave con la que se firma
     rechaza(firmware("1.1.0", "uno"), llave="no-existe")
+    # .merged.bin de Arduino: arranque, tabla de particiones en 0x8000 y después el firmware.
+    entrada = b"\xaa\x50" + bytes(30)
+    rechaza(b"\xe9".ljust(0x8000, b"\xff") + entrada * 2 + firmware("1.1.0", "uno"))
     if (t / "z").exists():
         sys.exit("La herramienta publicó algo que debía rechazar.")
     (t / "malo.bin").write_bytes(firmware("1.1.0", "uno", relleno=b"y"))
@@ -225,6 +228,16 @@ def preparar(t):
     cli("new", "otro", "--board", "esp32-h2-devkitm-1", cwd=t, ok=False)
     if (t / "otro").exists() or (LLAVES / "otro.pem").exists():
         sys.exit("Un proyecto rechazado dejó archivos.")
+    # Sketch para Arduino IDE: el .ino se llama como la carpeta y no queda nada de PlatformIO.
+    salida = cli("new", "riego", "--arduino", cwd=t)
+    if ({x.name for x in (t / "riego").iterdir()} != {"riego.ino", "ota_key.h", "wifi_config.h", ".gitignore"} or "pio" in salida
+            or 'SUREOTA_ID("riego", "board-v1", "1.0.0")' not in (t / "riego" / "riego.ino").read_text()
+            or "\nwifi_config.h\n" not in (t / "riego" / ".gitignore").read_text()):
+        sys.exit("El sketch nuevo salió mal.")
+    for nombre in (".riego", "riego."):
+        cli("new", nombre, "--arduino", cwd=t, ok=False)
+        if (LLAVES / f"{nombre}.pem").exists():
+            sys.exit("Un sketch rechazado dejó una llave.")
     # Los nombres en español de la 0.1.0 siguen funcionando.
     viejo = {**{k: v for k, v in AMBIENTE.items() if k not in ("SUREOTA_KEYS", "SUREOTA_PASSWORD")},
              "SUREOTA_LLAVES": str(t / "es"), "SUREOTA_CLAVE": "otra"}

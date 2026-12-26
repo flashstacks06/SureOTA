@@ -8,6 +8,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 test/run.py
+  arduino:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nucleo: esp32:esp32@3.3.12
+            placas: esp32:esp32:esp32 esp32:esp32:esp32c3
+          - nucleo: esp8266:esp8266@3.1.2
+            placas: esp8266:esp8266:d1_mini
+    env:
+      ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS: https://espressif.github.io/arduino-esp32/package_esp32_index.json https://arduino.esp8266.com/stable/package_esp8266com_index.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/arduino-lint-action@v2
+        with:
+          library-manager: false
+          path: ${{ github.workspace }}  # con «./» se queja del nombre de la carpeta
+      - uses: arduino/setup-arduino-cli@v2
+      - run: arduino-cli core update-index && arduino-cli core install ${{ matrix.nucleo }}
+      - run: python3 test/arduino.py ${{ matrix.placas }}
   compilar:
     runs-on: ubuntu-latest
     strategy:

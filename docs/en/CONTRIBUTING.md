@@ -5,6 +5,7 @@
 ```bash
 python3 test/run.py                     # engine and tool, on your computer
 python3 test/compilar/compilar.py n2    # builds the examples
+python3 test/arduino.py esp32:esp32:esp32    # the same with arduino-cli (the core must be installed)
 QEMU=/path/qemu-system-xtensa python3 test/qemu/probar.py    # automatic rollback in the emulator
 ```
 

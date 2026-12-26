@@ -5,6 +5,7 @@
 ```bash
 python3 test/run.py                     # motor y herramienta, en la computadora
 python3 test/compilar/compilar.py n2    # compila los ejemplos
+python3 test/arduino.py esp32:esp32:esp32    # lo mismo con arduino-cli (el núcleo debe estar instalado)
 QEMU=/ruta/qemu-system-xtensa python3 test/qemu/probar.py    # regreso automático en el emulador
 ```
 
