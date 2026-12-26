@@ -141,7 +141,7 @@ sonoff_sv sonoff_th sparkfunBlynk thing thingdev wifi_slot wifiduino wifinfo wio
 """.split()
 PLATAFORMAS = (  # el PlatformIO oficial no trae los chips más nuevos
     (r"esp32-?_?s31", PIOARDUINO.format("61.04.00") + "\nboard_build.partitions = min_spiffs.csv"),
-    (r"esp32-?_?(c5|c6|p4)|_c6$", PIOARDUINO.format("55.03.313") + "\nboard_build.partitions = min_spiffs.csv"),
+    (r"esp32-?_?(c5|c6|p4)|(_|nano|tiny)c6$", PIOARDUINO.format("55.03.313") + "\nboard_build.partitions = min_spiffs.csv"),
     (r"", "espressif32"),
 )
 
