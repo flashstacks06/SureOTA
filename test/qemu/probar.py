@@ -63,6 +63,8 @@ def correr(ruta, hasta, segundos=240):
 
 
 def main():
+    if "esp32" not in subprocess.run([QEMU, "-machine", "help"], capture_output=True, text=True).stdout:
+        sys.exit(f"{QEMU} no emula el ESP32. Usa el de Espressif:\n{__doc__}")
     with tempfile.TemporaryDirectory() as d:
         t = Path(d)
         amb = {**os.environ, "SUREOTA_LLAVES": str(t / "k"), "SUREOTA_CLAVE": "solo-para-pruebas"}
