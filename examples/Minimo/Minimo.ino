@@ -1,0 +1,35 @@
+// Lo mínimo: revisa un manifiesto cada 6 horas, instala lo que esté bien firmado y se regresa solo si falla.
+// 1. python3 tools/otafirme.py crear-llave mi-producto --salida examples/Minimo/ota_llave.h
+// 2. Pon tu Wi-Fi, tu dirección y el certificado raíz de tu servidor.
+#include <OtaFirme.h>
+#if defined(ESP8266)
+#include <ESP8266WiFi.h>
+#else
+#include <WiFi.h>
+#endif
+#include "ota_llave.h"
+
+// Certificado raíz con el que se comprueba tu servidor (PEM).
+static const char* RAIZ = nullptr;
+
+OtaFirme ota;
+
+void setup() {
+  Serial.begin(115200);
+  WiFi.mode(WIFI_STA);
+  WiFi.begin("TU_RED", "TU_CLAVE");
+  configTime(0, 0, "pool.ntp.org");  // el ESP8266 necesita la hora para comprobar el certificado
+
+  OtaFirmeConfig c;
+  c.identity = OTAFIRME_ID("mi-producto", "placa-v1", "1.0.0");
+  c.keys = {OTA_LLAVE_MI_PRODUCTO};
+  c.manifestUrl = "https://ejemplo.com/ota/manifest.json";
+  c.caCert = RAIZ;
+  c.onEvent = [](otafirme::Event e, otafirme::Error err) { Serial.printf("OTA: evento %d, %s\n", (int)e, otafirme::errorText(err)); };
+  otafirme::Error e = ota.begin(c);
+  if (e != otafirme::Error::Ok) Serial.printf("OTA: %s\n", otafirme::errorText(e));
+}
+
+void loop() {
+  if (WiFi.status() == WL_CONNECTED || ota.onTrial()) ota.handle();
+}

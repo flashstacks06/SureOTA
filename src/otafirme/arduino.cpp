@@ -1,0 +1,114 @@
+// Lo común a ESP32 y ESP8266: descargas por HTTP(S) y la clase OtaFirme.
+#if defined(ARDUINO) && (defined(ESP32) || defined(ESP8266))
+#include "arduino.h"
+
+#include <time.h>
+
+#include "util.h"
+
+namespace otafirme {
+
+// ---- HTTP(S) -------------------------------------------------------------------------------------------------------
+
+Error HttpSource::open(const std::string& first, uint32_t offset, Opened& out) {
+  std::string url = first;
+  for (int hop = 0; hop < 6; hop++) {
+    close();
+    bool https = isHttps(url);
+    if ((!https || !caCert) && !allowInsecure) return Error::Insecure;
+    if (https) {
+#if defined(ESP8266)
+      auto* c = new BearSSL::WiFiClientSecure();
+      client_.reset(c);
+      if (caCert) {
+        if (time(nullptr) < 1700000000) return Error::ClockNotSet;  // BearSSL siempre revisa las fechas del certificado
+        ca_.reset(new BearSSL::X509List(caCert));
+        c->setTrustAnchors(ca_.get());
+      } else {
+        c->setInsecure();
+      }
+      c->setBufferSizes(tlsRxBuffer, 512);
+#else
+      auto* c = new NetClientSecure();
+      client_.reset(c);
+      if (caCert) c->setCACert(caCert);
+      else c->setInsecure();
+      c->setHandshakeTimeout((timeoutMs + 999) / 1000);
+#endif
+    } else {
+      client_.reset(new NetClient());
+    }
+    http_.reset(new HTTPClient());
+    http_->setReuse(false);
+    http_->useHTTP10(true);  // sin respuestas por trozos (chunked): así los bytes llegan tal cual
+#if !defined(ESP8266)
+    http_->setConnectTimeout((int32_t)timeoutMs);
+#endif
+    http_->setTimeout((uint16_t)(timeoutMs > 60000 ? 60000 : timeoutMs));
+    // Las redirecciones se siguen aquí para no mandar las cabeceras (tokens) a otro servidor ni bajar de https a http.
+    http_->setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+    if (!http_->begin(*client_, url.c_str())) {
+      close();
+      return Error::Connection;
+    }
+    if (urlOrigin(url) == headersOrigin)
+      for (auto& h : headers) http_->addHeader(h.first.c_str(), h.second.c_str());
+    if (offset) http_->addHeader("Range", ("bytes=" + std::to_string(offset) + "-").c_str());
+    const char* wanted[] = {"Content-Range", "Transfer-Encoding", "Location"};
+    http_->collectHeaders(wanted, 3);
+
+    int code = http_->GET();
+    out.status = code > 0 ? code : 0;
+    if (code <= 0) return code == HTTPC_ERROR_READ_TIMEOUT ? Error::Timeout : Error::Connection;
+    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+      url = resolveUrl(url, http_->header("Location").c_str());
+      if (url.empty()) return Error::Http;
+      continue;
+    }
+    if (http_->header("Transfer-Encoding").equalsIgnoreCase("chunked")) return Error::Http;
+    int size = http_->getSize();
+    if (code == 200) {
+      out.offset = 0;
+      out.total = size > 0 ? (uint32_t)size : 0;
+      return Error::Ok;
+    }
+    if (code == 206 && offset && parseContentRange(http_->header("Content-Range").c_str(), out.offset, out.total)) return Error::Ok;
+    return Error::Http;
+  }
+  return Error::Http;  // demasiadas redirecciones
+}
+
+int HttpSource::read(uint8_t* buf, size_t max) {
+  NetClient* c = http_ ? http_->getStreamPtr() : nullptr;
+  if (!c) return -1;
+  int n = c->available();
+  if (n > 0) {
+    n = c->read(buf, (size_t)n < max ? (size_t)n : max);
+    return n < 0 ? -1 : n;
+  }
+  return c->connected() ? 0 : -1;
+}
+
+void HttpSource::close() {
+  if (http_) http_->end();
+  http_.reset();  // antes que el cliente: todavía lo usa
+  client_.reset();
+#if defined(ESP8266)
+  ca_.reset();
+#endif
+}
+
+}  // namespace otafirme
+
+otafirme::Error OtaFirme::begin(const OtaFirmeConfig& c) {
+  source.caCert = c.caCert;
+  source.allowInsecure = c.allowInsecure;
+  source.timeoutMs = c.httpTimeoutMs;
+  source.tlsRxBuffer = c.tlsRxBuffer;
+  source.headers = c.headers;
+  source.headersOrigin = otafirme::urlOrigin(c.manifestUrl);
+  otafirme::Error e = otafirme::Engine::begin(c);
+  if (onTrial()) platform.armDeadline(c.trialMs > 0x7fffffff ? 0xffffffff : c.trialMs * 2);
+  return e;
+}
+#endif

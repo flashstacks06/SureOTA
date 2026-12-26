@@ -1,0 +1,14 @@
+# Llaves privadas y contraseñas: nunca al repositorio
+*.pem
+*.key
+.env
+# Compilación y publicación
+.pio/
+test/.deps/
+__pycache__/
+publicar/
+*.bin
+.DS_Store
+test/compilar/ota_llave.h
+examples/*/ota_llave.h
+test/qemu/src/variante.h
