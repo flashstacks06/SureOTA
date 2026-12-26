@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """SureOTA: creates keys, signs versions and builds the folder you publish. Needs only Python 3.8+ and openssl.
 
+  sureota.py new NAME [--board esp32dev]    complete PlatformIO project, ready to flash (start here)
   sureota.py create-key NAME [--out src/ota_key.h]
   sureota.py sign FIRMWARE.bin --key NAME [--rollout 100] [--channel stable] [--dir publish] ...
   sureota.py sign FILES.bin --key NAME --fs --product P --hardware H --version 1.2.3
@@ -21,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -78,12 +80,28 @@ def rutas_llave(nombre):
 
 # ---- Llaves ----------------------------------------------------------------------------------------------------------
 
+def macro(nombre):
+    return "OTA_KEY_" + re.sub(r"\W", "_", nombre).upper()
+
+
+def cabecera(nombre):
+    return ("// PUBLIC key: not a secret. Devices only accept versions signed with its private pair.\n"
+            f'#pragma once\nstatic const char {macro(nombre)}[] = R"PEM({rutas_llave(nombre)[1].read_text()})PEM";\n')
+
+
 def crear_llave(a):
-    privada, publica = rutas_llave(a.nombre)
     salida = Path(a.salida) if a.salida else None
     if salida and salida.exists():
         error(f"{salida} already exists. Changing the key of devices already in the field would leave them without updates "
               "(see \"Rotate keys\" in docs/en/RECIPES.md).")
+    generar_llave(a.nombre)
+    if salida:
+        escribir(salida, cabecera(a.nombre))
+        print(f"Public, for C++ ({macro(a.nombre)}): {salida}")
+
+
+def generar_llave(nombre):
+    privada, publica = rutas_llave(nombre)
     if privada.exists():
         error(f"{privada} already exists.")
     CARPETA.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -107,13 +125,151 @@ def crear_llave(a):
         os.umask(anterior)
     publica.write_bytes(r.stdout)
     temporal.rename(privada)
-    if salida:
-        nombre = "OTA_KEY_" + re.sub(r"\W", "_", a.nombre).upper()
-        escribir(salida, "// PUBLIC key: not a secret. Devices only accept versions signed with its private pair.\n"
-                         f'#pragma once\nstatic const char {nombre}[] = R"PEM({r.stdout.decode()})PEM";\n')
-        print(f"Public, for C++ ({nombre}): {salida}")
     print(f"Private: {privada}\nPublic: {publica}\n"
           "Keep a copy of the private key outside this computer: if you lose it, you can no longer update your devices.")
+
+
+# ---- Proyecto nuevo --------------------------------------------------------------------------------------------------
+
+PIOARDUINO = "https://github.com/pioarduino/platform-espressif32/releases/download/{0}/platform-espressif32.zip"
+PLATAFORMAS = (  # el PlatformIO oficial no trae los chips más nuevos
+    (r"esp32-?_?s31", PIOARDUINO.format("61.04.00") + "\nboard_build.partitions = min_spiffs.csv"),
+    (r"esp32-?_?(c5|c6|p4)", PIOARDUINO.format("55.03.313") + "\nboard_build.partitions = min_spiffs.csv"),
+    (r"^(d1|nodemcu|esp0\d|esp12|esp_?8266|esp8285|huzzah$|sonoff|thing|oak$)", "espressif8266"),
+    (r"", "espressif32"),
+)
+
+INI = """\
+[env:@BOARD@]
+platform = @PLATFORM@
+board = @BOARD@
+framework = arduino
+monitor_speed = 115200
+lib_deps =
+  bblanchon/ArduinoJson@^7.2.0
+  symlink://@LIB@
+"""
+
+PRINCIPAL = """\
+#include <Arduino.h>
+#include <SureOTA.h>
+#if defined(ESP8266)
+#include <ESP8266WiFi.h>
+#include <LittleFS.h>
+#else
+#include <WiFi.h>
+#endif
+#include "ota_key.h"
+#include "wifi_config.h"
+
+SureOTA ota;
+
+static const char* eventName(sureota::Event e) {
+  switch (e) {
+    case sureota::Event::Available: return "new version available";
+    case sureota::Event::NoUpdate: return "nothing to install";
+    case sureota::Event::Installing: return "installing";
+    case sureota::Event::Installed: return "installed, restarting";
+    case sureota::Event::Failed: return "failed";
+    case sureota::Event::Confirmed: return "confirmed: the new version works";
+    case sureota::Event::Reverted: return "the new version failed, back to the previous one";
+  }
+  return "?";
+}
+
+void setup() {
+  Serial.begin(115200);
+#if defined(ESP8266)
+  LittleFS.begin();  // SureOTA keeps its state here
+#endif
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+  SureOTAConfig c;
+  c.identity = SUREOTA_ID("@NAME@", "@BOARD@", "1.0.0");  // product, board, version: raise the version for each update
+  c.keys = {@KEY@};
+  c.manifestUrl = "http://@IP@:8000/manifest.json";  // this computer
+  c.allowInsecure = true;  // ONLY for testing on your network. For real devices: https:// and c.caCert
+  c.checkEveryMs = 30000;  // for testing; the default is 6 hours
+  c.onEvent = [](sureota::Event e, sureota::Error err) { Serial.printf("OTA: %s (%s)\\n", eventName(e), sureota::errorText(err)); };
+  sureota::Error e = ota.begin(c);
+  Serial.printf("\\nVersion %s, start: %s\\n", ota.version().c_str(), sureota::errorText(e));
+}
+
+void loop() {
+  if (WiFi.status() == WL_CONNECTED || ota.onTrial()) ota.handle();
+  // Your code here. Avoid long delay() calls.
+}
+"""
+
+WIFI = """\
+// For testing only, and not committed (.gitignore). The password ends up inside the .bin: before selling devices,
+// let each customer enter their own Wi-Fi (for example with WiFiManager).
+#pragma once
+#define WIFI_SSID @SSID@
+#define WIFI_PASSWORD @PASSWORD@
+"""
+
+
+def ip_local():
+    """Dirección de esta computadora en su red. No manda nada: solo pregunta por qué conexión saldría."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.0.2.1", 9))
+            return s.getsockname()[0]
+        except OSError:
+            return None
+
+
+def nuevo(a):
+    carpeta, placa = Path(a.nombre), a.board
+    privada, publica = rutas_llave(a.nombre)
+    if not NOMBRE.match(placa):
+        error(f"invalid board: {placa}")
+    if re.search(r"esp32-?_?h2", placa, re.I):
+        error("the ESP32-H2 has no Wi-Fi. See \"SD, MQTT, BLE\" in docs/en/RECIPES.md.")
+    if carpeta.exists():
+        error(f"{carpeta} already exists.")
+    if privada.exists() and publica.exists():
+        print(f"Using your existing key '{a.nombre}'.")
+    else:
+        generar_llave(a.nombre)
+    red, contrasena = "YOUR_NETWORK", "YOUR_PASSWORD"
+    preguntar = sys.stdin.isatty()
+    if preguntar:
+        red = input("\nWi-Fi network for the board (2.4 GHz): ").strip() or red
+        contrasena = getpass.getpass("Wi-Fi password (not shown): ")
+    ip = ip_local()
+    datos = {"@NAME@": a.nombre, "@BOARD@": placa, "@KEY@": macro(a.nombre), "@IP@": ip or "YOUR_COMPUTER_IP",
+             "@LIB@": Path(__file__).resolve().parent.parent.as_posix(),
+             "@PLATFORM@": next(p for patron, p in PLATAFORMAS if re.search(patron, placa, re.I)),
+             "@SSID@": json.dumps(red, ensure_ascii=False), "@PASSWORD@": json.dumps(contrasena, ensure_ascii=False)}
+
+    def llenar(texto):
+        return re.sub("|".join(datos), lambda m: datos[m[0]], texto)
+
+    escribir(carpeta / "platformio.ini", llenar(INI))
+    escribir(carpeta / ".gitignore", ".pio/\npublish/\nsrc/wifi_config.h\n")
+    escribir(carpeta / "src" / "ota_key.h", cabecera(a.nombre))
+    escribir(carpeta / "src" / "wifi_config.h", llenar(WIFI))
+    escribir(carpeta / "src" / "main.cpp", llenar(PRINCIPAL))
+    yo = Path(__file__).resolve()
+    yo = ("python" if os.name == "nt" else "python3") + (f' "{yo}"' if " " in str(yo) else f" {yo}")
+    falta = ([] if preguntar else ["your Wi-Fi in src/wifi_config.h"]) + ([] if ip else ["this computer's address in src/main.cpp"])
+    print(f"""
+Project created in {carpeta}/{chr(10) + "Before flashing, put " + " and ".join(falta) + "." if falta else ""}
+
+1. Flash the board by cable (once) and leave the monitor open:
+     cd {carpeta}
+     pio run -t upload -t monitor
+
+2. In another terminal, publish an update. Change "1.0.0" to "1.1.0" in src/main.cpp and then:
+     cd {carpeta}
+     pio run
+     {yo} sign .pio/build/{placa}/firmware.bin --key {a.nombre}
+     {yo} serve --lan
+
+The board updates itself over Wi-Fi within a minute. It must be on the same network as this computer{f" ({ip})" if ip else ""}.""")
 
 
 def firma_ok(publica, datos, firma):
@@ -358,7 +514,7 @@ def servir(a):
     leer_manifiesto(a.publicar)
     host = "0.0.0.0" if a.red else "127.0.0.1"
     with http.server.ThreadingHTTPServer((host, a.puerto), lambda *x: Servidor(*x, directory=str(a.publicar))) as s:
-        print(f"http://{host}:{s.server_address[1]}/manifest.json  (for testing only; Ctrl+C to stop)", flush=True)
+        print(f"http://{(ip_local() or host) if a.red else host}:{s.server_address[1]}/manifest.json  (for testing only; Ctrl+C to stop)", flush=True)
         try:
             s.serve_forever()
         except KeyboardInterrupt:
@@ -385,6 +541,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = p.add_subparsers(dest="orden", required=True, metavar="COMMAND")
     destinos = (("--product", "producto"), ("--hardware", "hardware"), ("--channel", "canal"))
+
+    c = s.add_parser("new", help="complete project, ready to flash")
+    c.add_argument("nombre", metavar="NAME", help="product name; also the folder and the key")
+    c.add_argument("--board", default="esp32dev", help="PlatformIO board id, e.g. esp32-s3-devkitc-1, esp32-c3-devkitm-1, d1_mini (default: esp32dev)")
+    c.set_defaults(f=nuevo)
 
     c = s.add_parser("create-key")
     c.add_argument("nombre", metavar="NAME")
@@ -433,7 +594,7 @@ def main():
 
     carpeta = "publicar" if Path("publicar/manifest.json").exists() and not Path("publish").exists() else "publish"  # la de la 0.1.0
     for nombre, c in s.choices.items():
-        if nombre != "create-key":
+        if nombre not in ("new", "create-key"):
             c.add_argument("--dir", dest="publicar", metavar="FOLDER", default=carpeta, help="folder you upload to the server")
     a = p.parse_args(en_ingles(sys.argv[1:]))
     a.f(a)

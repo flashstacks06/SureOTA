@@ -83,6 +83,7 @@ Los errores y su solución están en [Problemas comunes](PROBLEMAS.md).
 
 | Orden | Qué hace |
 |---|---|
+| `new NOMBRE [--board esp32dev]` | Crea un proyecto completo de PlatformIO en la carpeta `NOMBRE`, listo para grabar. Si la llave ya existe, la reutiliza |
 | `create-key NOMBRE [--out archivo.h]` | Crea una llave en `~/.sureota` |
 | `sign ARCHIVO --key NOMBRE` | Firma y agrega al manifiesto. `--channel`, `--rollout`, `--notes`, `--min-from`, `--url-base`, `--fs` |
 | `rollout VERSION N` | Cambia a cuántos equipos les toca |
@@ -91,6 +92,6 @@ Los errores y su solución están en [Problemas comunes](PROBLEMAS.md).
 | `upload --panel URL` | Sube a SureOTA-Panel lo que falte. `--version`, `--product`, `--hardware`, `--channel`. `SUREOTA_TOKEN` da el acceso sin preguntarlo |
 | `serve [--lan]` | Servidor de prueba |
 
-Todas menos `create-key` trabajan en la carpeta `publish/`; se cambia con `--dir`. `SUREOTA_KEYS` cambia la carpeta de llaves y `SUREOTA_PASSWORD` da la contraseña sin preguntarla (solo para pruebas automáticas).
+Todas menos `new` y `create-key` trabajan en la carpeta `publish/`; se cambia con `--dir`. `SUREOTA_KEYS` cambia la carpeta de llaves y `SUREOTA_PASSWORD` da la contraseña sin preguntarla (solo para pruebas automáticas).
 
 Los nombres en español de la 0.1.0 (`firmar`, `--llave`, `SUREOTA_CLAVE`…) siguen funcionando.

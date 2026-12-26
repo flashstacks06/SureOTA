@@ -8,6 +8,29 @@ Arduino library for updating devices over the internet without the fear of brick
 
 > **Early release, not yet tested on physical boards.** The engine has automated tests, automatic rollback was tested in Espressif's emulator (ESP32), and the examples compile. Before using it on devices you cannot reach with a cable, complete the [on-board test list](docs/en/BOARD_TESTS.md).
 
+## Quick start
+
+You need [PlatformIO](https://docs.platformio.org/en/latest/core/installation/index.html), Python 3.8+ and `openssl`.
+
+```bash
+git clone https://github.com/flashstacks06/SureOTA.git
+python3 SureOTA/tools/sureota.py new my-product          # other boards: --board esp32-s3-devkitc-1, d1_mini…
+cd my-product
+pio run -t upload -t monitor                             # by cable, only this once
+```
+
+`new` creates your signing key and a complete project with your Wi-Fi. To send the first update, change `"1.0.0"` to `"1.1.0"` in `src/main.cpp` and, in another terminal:
+
+```bash
+pio run
+python3 ../SureOTA/tools/sureota.py sign .pio/build/esp32dev/firmware.bin --key my-product
+python3 ../SureOTA/tools/sureota.py serve --lan          # the board updates itself over Wi-Fi
+```
+
+That is a test on your own network. For real devices, [publish over HTTPS](docs/en/PUBLISHING.md). To add SureOTA to a project you already have, follow the [step-by-step guide](docs/en/GUIDE.md).
+
+> **Keep a copy of your private key** (`~/.sureota`) outside your computer. Without it you will not be able to update your devices over the internet again.
+
 ## How it works
 
 ![You sign on your computer, the server only stores files, and the device checks the signature before installing](docs/en/img/flujo.svg)
@@ -27,47 +50,6 @@ The new version starts **on trial** (ESP32). If it does not prove that it works,
 - **Any transport:** HTTP(S) included; SD, MQTT or BLE with a few lines.
 - **No interruptions:** you decide when it may install and restart.
 - **No special server:** you publish a folder of files.
-
-## Getting started
-
-You need Python 3.8+ and `openssl`. The [step-by-step guide](docs/en/GUIDE.md) takes you from zero to your first update.
-
-```ini
-; platformio.ini
-lib_deps = https://github.com/flashstacks06/SureOTA.git#v0.2.0
-```
-
-```bash
-python3 tools/sureota.py create-key my-product --out src/ota_key.h
-```
-
-```cpp
-#include <SureOTA.h>
-#include "ota_key.h"
-
-SureOTA ota;
-
-void setup() {
-  // ... connect to Wi-Fi ...
-  SureOTAConfig c;
-  c.identity = SUREOTA_ID("my-product", "board-v1", "1.0.0");
-  c.keys = {OTA_KEY_MY_PRODUCT};
-  c.manifestUrl = "https://example.com/ota/manifest.json";
-  c.caCert = ROOT_CERTIFICATE;
-  ota.begin(c);
-}
-
-void loop() { ota.handle(); }
-```
-
-To publish the next version, raise the number, compile and sign:
-
-```bash
-python3 tools/sureota.py sign firmware.bin --key my-product --rollout 10   # for 10% of devices
-python3 tools/sureota.py rollout 1.1.0 100                                    # later, for all of them
-```
-
-> **Keep a copy of your private key** (`~/.sureota`) outside your computer. Without it you will not be able to update your devices over the internet again.
 
 ## Compatibility
 

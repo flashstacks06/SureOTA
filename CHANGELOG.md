@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- `sureota.py new`: crea un proyecto completo, listo para grabar.
 - `SureOTAPanel`: avisa a SureOTA-Panel la versión y el estado de cada equipo. Es opcional.
 - `sureota.py upload`: sube versiones firmadas al panel.
 - Ejemplo `ConPanel`.

@@ -2,6 +2,8 @@
 
 De cero a tu primera actualización, en tu red local y sin servidor. Necesitas un ESP32 o ESP8266, su cable USB, PlatformIO, Python 3.8+ y `openssl`.
 
+> **¿Empiezas de cero?** `sureota.py new mi-producto` hace los pasos 1 a 3 por ti: mira el [inicio rápido](../README.es.md#inicio-rápido). Esta guía es para agregar SureOTA a tu propio proyecto y entender cada parte.
+
 ## 1. Descarga la librería
 
 ```bash
@@ -64,7 +66,7 @@ void setup() {
 }
 
 void loop() {
-  ota.handle();
+  if (WiFi.status() == WL_CONNECTED || ota.onTrial()) ota.handle();
 }
 ```
 

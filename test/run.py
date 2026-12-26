@@ -51,7 +51,7 @@ def dependencias():
 
 
 def cli(*args, ok=True, cwd=None):
-    r = subprocess.run([sys.executable, CLI, *map(str, args)], cwd=cwd, env=AMBIENTE, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, CLI, *map(str, args)], cwd=cwd, env=AMBIENTE, stdin=subprocess.DEVNULL, capture_output=True, text=True)
     if (r.returncode == 0) != ok:
         sys.exit(f"sureota.py {' '.join(map(str, args))} -> {r.returncode}\n{r.stdout}{r.stderr}")
     return r.stdout + r.stderr
@@ -208,6 +208,20 @@ def preparar(t):
     cli("withdraw", "1.1.0", "--dir", t / "d")
     if [datos(p)["version"] for p in json.loads((t / "d" / "manifest.json").read_text())["packages"]] != ["1.2.0", "2.0.0"]:
         sys.exit("retirar no funcionó.")
+    # Proyecto nuevo: crea la llave, la reutiliza y no pisa una carpeta que ya existe.
+    cli("new", "mi.riego", cwd=t)
+    cli("new", "mi.riego", cwd=t, ok=False)
+    hecho = {x: (t / "mi.riego" / x).read_text() for x in ("platformio.ini", ".gitignore", "src/main.cpp", "src/ota_key.h", "src/wifi_config.h")}
+    if ('SUREOTA_ID("mi.riego", "esp32dev", "1.0.0")' not in hecho["src/main.cpp"] or "{OTA_KEY_MI_RIEGO}" not in hecho["src/main.cpp"]
+            or "OTA_KEY_MI_RIEGO[]" not in hecho["src/ota_key.h"] or "src/wifi_config.h" not in hecho[".gitignore"]
+            or re.search("@[A-Z]+@|PRIVATE", "".join(hecho.values()))):
+        sys.exit("El proyecto nuevo salió mal.")
+    shutil.rmtree(t / "mi.riego")
+    if "existing key" not in cli("new", "mi.riego", "--board", "d1_mini", cwd=t) or "espressif8266" not in (t / "mi.riego" / "platformio.ini").read_text():
+        sys.exit("El proyecto nuevo no reutilizó la llave o la plataforma está mal.")
+    cli("new", "otro", "--board", "esp32-h2-devkitm-1", cwd=t, ok=False)
+    if (t / "otro").exists() or (LLAVES / "otro.pem").exists():
+        sys.exit("Un proyecto rechazado dejó archivos.")
     # Los nombres en español de la 0.1.0 siguen funcionando.
     viejo = {**{k: v for k, v in AMBIENTE.items() if k not in ("SUREOTA_KEYS", "SUREOTA_PASSWORD")},
              "SUREOTA_LLAVES": str(t / "es"), "SUREOTA_CLAVE": "otra"}

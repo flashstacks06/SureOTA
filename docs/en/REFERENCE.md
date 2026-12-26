@@ -85,6 +85,7 @@ Errors and how to fix them are in [Troubleshooting](TROUBLESHOOTING.md).
 
 | Command | What it does |
 |---|---|
+| `new NAME [--board esp32dev]` | Creates a complete PlatformIO project in the folder `NAME`, ready to flash. Reuses the key if it exists |
 | `create-key NAME [--out file.h]` | Creates a key in `~/.sureota`; `--out` writes the C++ header |
 | `sign FILE --key NAME` | Signs and adds to the manifest |
 | `rollout VERSION N` | Changes the percentage of devices that get it |
@@ -104,6 +105,6 @@ Errors and how to fix them are in [Troubleshooting](TROUBLESHOOTING.md).
 | `--fs` | It is a file system image; needs `--product`, `--hardware` and `--version` |
 | `--outgoing-key` | The new `.bin` no longer trusts one of the signing keys |
 
-All except `create-key` work on the `publish/` folder; change it with `--dir`. The environment variable `SUREOTA_KEYS` changes the key folder, `SUREOTA_PASSWORD` gives the password without asking (only for automated tests) and `SUREOTA_TOKEN` gives the panel token.
+All except `new` and `create-key` work on the `publish/` folder; change it with `--dir`. The environment variable `SUREOTA_KEYS` changes the key folder, `SUREOTA_PASSWORD` gives the password without asking (only for automated tests) and `SUREOTA_TOKEN` gives the panel token.
 
 The Spanish names from 0.1.0 (`firmar`, `--llave`, `SUREOTA_CLAVE`…) still work.

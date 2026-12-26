@@ -7,6 +7,7 @@
 test/.deps/
 __pycache__/
 publicar/
+publish/
 *.bin
 .DS_Store
 test/compilar/ota_key.h

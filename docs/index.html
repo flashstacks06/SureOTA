@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SureOTA Panel: see and update all your ESP32 boards</title>
+<meta name="description" content="Self-hosted dashboard for ESP32 and ESP8266 fleets: signed updates, percentage rollout and the state of every board. One payment, unlimited boards.">
+<style>
+:root { color-scheme: light dark; --bg: light-dark(#f3f6f8, #0d1820); --card: light-dark(#fff, #14232e); --ink: light-dark(#10212e, #e8eff4); --soft: light-dark(#4a5a67, #a3b4c1); --line: light-dark(#d3dde4, #2a3d4b); --blue: light-dark(#0b6bcb, #6cb2ff); --on-blue: light-dark(#fff, #06182a); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 system-ui, sans-serif; }
+main { max-width: 1040px; margin: auto; padding: 3.5rem 1.25rem; display: grid; gap: 3.5rem; }
+h1 { font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 1rem; max-width: 17ch; }
+h2 { font-size: 1.5rem; margin: 0 0 1rem; }
+p { margin: 0 0 1rem; max-width: 65ch; }
+a { color: var(--blue); }
+.soft { color: var(--soft); }
+img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+.buy { display: inline-block; background: var(--blue); color: var(--on-blue); padding: .8rem 1.5rem; border-radius: 10px; font-weight: 700; text-decoration: none; }
+.buy:not([href]) { background: var(--line); color: var(--ink); }
+ul { padding-left: 1.2rem; margin: 0 0 1.25rem; }
+li { margin: .4rem 0; }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; }
+.plan { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.75rem; }
+.price { font-size: 2.4rem; font-weight: 800; line-height: 1.1; margin-bottom: .25rem; }
+dt { font-weight: 700; margin-top: 1.25rem; }
+dd { margin: .25rem 0 0; max-width: 65ch; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>See and update all your ESP32 boards</h1>
+<p>SureOTA Panel shows which version each board runs, which ones are online and what failed. Release to 10% first, then to everyone. It runs on your own server.</p>
+<p><a class="buy" data-buy>Coming soon</a></p>
+</header>
+<figure style="margin:0"><img src="panel.png" width="2240" height="1720" alt="Board list with status, version, product and last event"><figcaption class="soft">Simulated boards.</figcaption></figure>
+<section>
+<h2>What the panel does</h2>
+<ul>
+<li><b>Every board at a glance:</b> version, signal, memory, history and failures.</li>
+<li><b>Percentage rollout:</b> start small, pause or withdraw a version with one button.</li>
+<li><b>Safe if the panel is broken into:</b> boards only install what you signed with a key that never leaves your computer.</li>
+<li><b>Ready-to-flash code:</b> each product gives you a complete sketch to copy.</li>
+<li><b>Easy to run:</b> Node.js 24, no packages to install, no third-party services.</li>
+<li>English and Spanish, light and dark.</li>
+</ul>
+</section>
+<section>
+<h2>Pricing</h2>
+<div class="plans">
+<div class="plan"><h2>SureOTA library</h2><p class="price">Free</p><p class="soft">MIT license</p>
+<ul><li>Mandatory signatures</li><li>Automatic rollback on ESP32</li><li>Percentage rollout and channels</li><li>Any file server</li></ul>
+<a href="https://github.com/flashstacks06/SureOTA">Get it on GitHub</a></div>
+<div class="plan"><h2>SureOTA Panel</h2><p class="price">US$149</p><p class="soft">One payment, plus tax where it applies</p>
+<ul><li>Full source code, for one company</li><li>Unlimited boards and products</li><li>12 months of updates</li><li>Keep using it forever</li></ul>
+<a class="buy" data-buy>Coming soon</a></div>
+</div>
+</section>
+<section>
+<h2>Questions</h2>
+<dl>
+<dt>How do I receive it?</dt><dd>After paying, you connect your GitHub account and get an invitation to the private repository.</dd>
+<dt>Is there a license key or activation?</dt><dd>No. The panel never contacts us and keeps working if we disappear.</dd>
+<dt>What happens after 12 months?</dt><dd>Your access to new versions ends. The version you have is yours to keep using.</dd>
+<dt>Can I use it for my customers' boards?</dt><dd>Yes, if your company runs the panel. You cannot resell it or give away its code. See the <a href="license.html">license</a>.</dd>
+<dt>Has it been tested on real boards?</dt><dd>Not yet. The engine and the panel have automated tests, and rollback was tested in Espressif's ESP32 emulator. Tests on physical boards are still pending.</dd>
+<dt>Does the ESP8266 roll back too?</dt><dd>No, its hardware layout keeps no previous copy. Signatures, percentages and the panel are designed to work the same.</dd>
+</dl>
+</section>
+</main>
+<script>
+// Paste the Polar checkout link here to open the sale. Empty = "Coming soon".
+const CHECKOUT = "";
+if (CHECKOUT) for (const a of document.querySelectorAll("[data-buy]")) { a.href = CHECKOUT; a.textContent = "Buy for US$149"; }
+</script>
+</body>
+</html>

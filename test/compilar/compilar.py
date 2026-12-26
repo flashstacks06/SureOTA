@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -39,6 +40,22 @@ def revisar(env):
     return "no se encontró verifyRollbackLater"
 
 
+def proyecto_nuevo(placa):
+    """El proyecto que crea «sureota.py new» debe compilar tal cual y poder firmarse."""
+    with tempfile.TemporaryDirectory() as t:
+        entorno = {**os.environ, "SUREOTA_KEYS": str(Path(t) / "llaves"), "SUREOTA_PASSWORD": "desechable"}
+        cli = [sys.executable, str(RAIZ / "tools" / "sureota.py")]
+        for orden, carpeta in ((cli + ["new", "demo", "--board", placa], t), (["pio", "run"], Path(t) / "demo"),
+                               (cli + ["sign", f".pio/build/{placa}/firmware.bin", "--key", "demo"], Path(t) / "demo"),
+                               (cli + ["verify", "--public-key", str(Path(t) / "llaves" / "demo.pub.pem")], Path(t) / "demo")):
+            r = subprocess.run(orden, cwd=carpeta, env=entorno, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            if r.returncode:
+                print(f"MAL new {placa}: {' '.join(orden[-3:])}\n{r.stdout[-3000:]}")
+                return 1
+    print(f"OK  new {placa}", flush=True)
+    return 0
+
+
 def main():
     c = configparser.ConfigParser(interpolation=None)
     c.read(AQUI / "platformio.ini", encoding="utf-8")
@@ -65,6 +82,9 @@ def main():
                 break
             mal += bool(problema)
         shutil.rmtree(AQUI / ".pio" / "build" / env, ignore_errors=True)
+    for env, placa in (("n2-esp32", "esp32dev"), ("n2-s3", "esp32-s3-devkitc-1"), ("n3-c6", "esp32-c6-devkitc-1"), ("8266-d1_mini", "d1_mini")):
+        if env in pedidos:
+            mal += proyecto_nuevo(placa)
     sys.exit(1 if mal else 0)
 
 
