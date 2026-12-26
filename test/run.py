@@ -219,6 +219,9 @@ def preparar(t):
     shutil.rmtree(t / "mi.riego")
     if "existing key" not in cli("new", "mi.riego", "--board", "d1_mini", cwd=t) or "espressif8266" not in (t / "mi.riego" / "platformio.ini").read_text():
         sys.exit("El proyecto nuevo no reutilizó la llave o la plataforma está mal.")
+    cli("new", "nodo", "--board", "nodemcu-32s", cwd=t)
+    if "espressif32" not in (t / "nodo" / "platformio.ini").read_text():
+        sys.exit("nodemcu-32s es un ESP32.")
     cli("new", "otro", "--board", "esp32-h2-devkitm-1", cwd=t, ok=False)
     if (t / "otro").exists() or (LLAVES / "otro.pem").exists():
         sys.exit("Un proyecto rechazado dejó archivos.")

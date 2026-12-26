@@ -132,10 +132,16 @@ def generar_llave(nombre):
 # ---- Proyecto nuevo --------------------------------------------------------------------------------------------------
 
 PIOARDUINO = "https://github.com/pioarduino/platform-espressif32/releases/download/{0}/platform-espressif32.zip"
+# Todas las placas de espressif8266: por el nombre no se distinguen (nodemcu es ESP8266, nodemcu-32s es ESP32).
+ESP8266 = """
+agruminolemon d1 d1_mini d1_mini_lite d1_mini_pro d1_wroom_02 eduinowifi esp01 esp01_1m esp07 esp07s esp12e esp210
+esp8285 esp_wroom_02 espduino espectro espino espinotee espmxdevkit espresso_lite_v1 espresso_lite_v2 gen4iod
+heltec_wifi_kit_8 huzzah inventone modwifi nodemcu nodemcuv2 oak phoenix_v1 phoenix_v2 sonoff_basic sonoff_s20
+sonoff_sv sonoff_th sparkfunBlynk thing thingdev wifi_slot wifiduino wifinfo wio_link wio_node xinabox_cw01
+""".split()
 PLATAFORMAS = (  # el PlatformIO oficial no trae los chips más nuevos
     (r"esp32-?_?s31", PIOARDUINO.format("61.04.00") + "\nboard_build.partitions = min_spiffs.csv"),
-    (r"esp32-?_?(c5|c6|p4)", PIOARDUINO.format("55.03.313") + "\nboard_build.partitions = min_spiffs.csv"),
-    (r"^(d1|nodemcu|esp0\d|esp12|esp_?8266|esp8285|huzzah$|sonoff|thing|oak$)", "espressif8266"),
+    (r"esp32-?_?(c5|c6|p4)|_c6$", PIOARDUINO.format("55.03.313") + "\nboard_build.partitions = min_spiffs.csv"),
     (r"", "espressif32"),
 )
 
@@ -186,7 +192,7 @@ void setup() {
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   SureOTAConfig c;
-  c.identity = SUREOTA_ID("@NAME@", "@BOARD@", "1.0.0");  // product, board, version: raise the version for each update
+  c.identity = SUREOTA_ID("@NAME@", "@HARDWARE@", "1.0.0");  // product, board, version: raise the version for each update
   c.keys = {@KEY@};
   c.manifestUrl = "http://@IP@:8000/manifest.json";  // this computer
   c.allowInsecure = true;  // ONLY for testing on your network. For real devices: https:// and c.caCert
@@ -224,7 +230,7 @@ def ip_local():
 def nuevo(a):
     carpeta, placa = Path(a.nombre), a.board
     privada, publica = rutas_llave(a.nombre)
-    if not NOMBRE.match(placa):
+    if not re.match(r"[A-Za-z0-9._-]{1,64}\Z", placa):
         error(f"invalid board: {placa}")
     if re.search(r"esp32-?_?h2", placa, re.I):
         error("the ESP32-H2 has no Wi-Fi. See \"SD, MQTT, BLE\" in docs/en/RECIPES.md.")
@@ -240,9 +246,9 @@ def nuevo(a):
         red = input("\nWi-Fi network for the board (2.4 GHz): ").strip() or red
         contrasena = getpass.getpass("Wi-Fi password (not shown): ")
     ip = ip_local()
-    datos = {"@NAME@": a.nombre, "@BOARD@": placa, "@KEY@": macro(a.nombre), "@IP@": ip or "YOUR_COMPUTER_IP",
+    datos = {"@NAME@": a.nombre, "@BOARD@": placa, "@HARDWARE@": placa[:32], "@KEY@": macro(a.nombre), "@IP@": ip or "YOUR_COMPUTER_IP",
              "@LIB@": Path(__file__).resolve().parent.parent.as_posix(),
-             "@PLATFORM@": next(p for patron, p in PLATAFORMAS if re.search(patron, placa, re.I)),
+             "@PLATFORM@": "espressif8266" if placa in ESP8266 else next(p for patron, p in PLATAFORMAS if re.search(patron, placa, re.I)),
              "@SSID@": json.dumps(red, ensure_ascii=False), "@PASSWORD@": json.dumps(contrasena, ensure_ascii=False)}
 
     def llenar(texto):
