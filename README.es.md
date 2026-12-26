@@ -50,6 +50,28 @@ La versión nueva entra **a prueba** (ESP32). Si no demuestra que funciona, el e
 - **Cualquier medio:** HTTP(S) incluido; con unas líneas, también SD, MQTT o BLE.
 - **No interrumpe:** tú decides cuándo se puede instalar y reiniciar.
 - **Sin servidor especial:** se publica una carpeta de archivos.
+- **Panel opcional:** [SureOTA Panel](#librería-gratis-y-panel-de-pago) muestra todas tus placas y su versión (de pago, próximamente).
+
+## Librería gratis y panel de pago
+
+La librería es gratis y está completa: firma, actualiza y regresa a la versión anterior sin el panel. **[SureOTA Panel](https://flashstacks06.github.io/SureOTA/)** es un panel de pago para cuando tienes muchas placas y quieres ver qué está pasando.
+
+[![SureOTA Panel: lista de placas con su estado, versión y último suceso](docs/img/panel.png)](https://flashstacks06.github.io/SureOTA/)
+
+*Placas simuladas.*
+
+| | SureOTA (esta librería) | SureOTA Panel |
+|---|---|---|
+| Firma, regreso en ESP32, porcentajes y canales | Sí | Sí, usa la librería |
+| Publicar | Archivos y terminal | También desde el navegador |
+| Qué versión tiene cada placa y cuáles están en línea | No | Sí |
+| Fallas e historial de cada placa | No | Sí |
+| Cambiar el porcentaje, frenar o retirar una versión | Terminal | Un botón |
+| Usuarios con contraseña | No | Sí: administrador o solo ver |
+| Dónde corre | Cualquier servidor de archivos | Tu propio servidor, con Node.js 24 |
+| Precio | Gratis, MIT | 149 USD, un solo pago, placas ilimitadas |
+
+**El panel todavía no está a la venta.** [Mira qué hace y prueba la simulación](https://flashstacks06.github.io/SureOTA/) (página en inglés).
 
 ## Compatibilidad
 
@@ -112,7 +134,7 @@ Revisado en diciembre de 2026, según su propia documentación:
 
 Si solo quieres una página para subir un `.bin` en tu mesa, ElegantOTA es mejor opción.
 
-**Lo que SureOTA no hace:** actualizaciones diferenciales, firmware comprimido, cifrado del `.bin`, ni transportes MQTT/BLE ya hechos. El panel con el estado de todos los equipos es un proyecto aparte: SureOTA-Panel.
+**Lo que SureOTA no hace:** actualizaciones diferenciales, firmware comprimido, cifrado del `.bin`, ni transportes MQTT/BLE ya hechos. Para ver el estado de todos los equipos está [SureOTA Panel](#librería-gratis-y-panel-de-pago).
 
 ## Licencia
 
