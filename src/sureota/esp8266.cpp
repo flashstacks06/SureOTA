@@ -6,7 +6,7 @@
 
 #include "arduino.h"
 
-namespace otafirme {
+namespace sureota {
 
 // ---- Flash ---------------------------------------------------------------------------------------------------------
 // El ESP8266 no tiene dos copias: guarda la nueva en el espacio libre y al reiniciar la copia encima de la actual.
@@ -55,7 +55,7 @@ std::string ArduinoPlatform::deviceId() {
 }
 
 // No hay NVS: el estado va en un archivo de LittleFS. Nunca se formatea: si no está listo, no se guarda nada.
-static const char STATE_FILE[] = "/otafirme.txt", STATE_TMP[] = "/otafirme.tmp";
+static const char STATE_FILE[] = "/sureota.txt", STATE_TMP[] = "/sureota.tmp";
 
 static bool mount() {
   LittleFS.setConfig(LittleFSConfig(false));  // si ya está montado no cambia nada
@@ -88,5 +88,5 @@ void ArduinoPlatform::markInvalidAndRestart() { ESP.restart(); }
 void ArduinoPlatform::restart() { ESP.restart(); }
 void ArduinoPlatform::armDeadline(uint32_t) {}
 
-}  // namespace otafirme
+}  // namespace sureota
 #endif

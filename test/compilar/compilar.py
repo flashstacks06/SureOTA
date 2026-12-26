@@ -25,7 +25,7 @@ def revisar(env):
     """verifyRollbackLater debe ser la de la librería (T): si es la débil de Arduino (W), nunca habría regreso."""
     carpeta = AQUI / ".pio" / "build" / env
     contenido = (carpeta / "firmware.bin").read_bytes()
-    if contenido[:1] != b"\xe9" or len(set(re.findall(rb"OTAFIRME1\|mi-producto\|placa-v1\|1\.0\.0\|", contenido))) != 1:
+    if contenido[:1] != b"\xe9" or len(set(re.findall(rb"SUREOTA1\|mi-producto\|placa-v1\|1\.0\.0\|", contenido))) != 1:
         return "la identidad no está en el .bin"
     if env.startswith("8266"):
         return None
@@ -51,10 +51,10 @@ def main():
     for env in pedidos:
         ejemplos = [AQUI / "sin_wifi"] if env.endswith("-h2") else [RAIZ / "examples" / x for x in ("Minimo", "Completo", "PortalLocal")]
         for ej in ejemplos:
-            r = subprocess.run(["pio", "run", "-d", str(AQUI), "-e", env], env={**os.environ, "OTAFIRME_EJEMPLO": str(ej)},
+            r = subprocess.run(["pio", "run", "-d", str(AQUI), "-e", env], env={**os.environ, "SUREOTA_EJEMPLO": str(ej)},
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             problema = revisar(env) if r.returncode == 0 else "no compiló"
-            avisos = sorted(set(re.findall(r"^.*(?:src/otafirme|examples)/.*warning:.*$", r.stdout, re.M)))
+            avisos = sorted(set(re.findall(r"^.*(?:src/sureota|examples)/.*warning:.*$", r.stdout, re.M)))
             uso = re.search(r"Flash:.*?([\d.]+%)", r.stdout)
             print(f"{'MAL' if problema else 'OK '} {env:16} {ej.name:12} {uso[1] if uso else '':6} {problema or ''}", flush=True)
             for a in avisos:

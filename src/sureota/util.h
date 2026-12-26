@@ -8,7 +8,7 @@
 
 #include <string>
 
-namespace otafirme {
+namespace sureota {
 
 // Exactamente tres números de hasta 5 dígitos ("1.2.3"). Para versiones beta se usa el canal.
 inline bool parseVersion(const char* s, uint32_t out[3]) {
@@ -96,4 +96,4 @@ inline bool parseContentRange(const char* h, uint32_t& first, uint32_t& total) {
   return true;
 }
 
-}  // namespace otafirme
+}  // namespace sureota

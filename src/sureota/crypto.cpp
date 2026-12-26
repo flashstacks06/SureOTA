@@ -10,7 +10,7 @@
 #include <mbedtls/version.h>
 #endif
 
-namespace otafirme {
+namespace sureota {
 
 std::string Sha256::hex() {
   uint8_t h[32];
@@ -68,11 +68,11 @@ void Sha256::add(const void* data, size_t len) { br_sha256_update(&c_, data, len
 void Sha256::finish(uint8_t out[32]) { br_sha256_out(&c_, out); }
 
 // La pila normal del ESP8266 (4 KB) no alcanza para comprobar una firma: se usa la segunda pila de BearSSL.
-extern "C" uint32_t otafirme_vrfy(const void* hash, const br_ec_public_key* key, const void* sig, size_t len) {
+extern "C" uint32_t sureota_vrfy(const void* hash, const br_ec_public_key* key, const void* sig, size_t len) {
   return br_ecdsa_vrfy_asn1_get_default()(br_ec_get_default(), hash, 32, key, sig, len);
 }
-make_stack_thunk(otafirme_vrfy);
-extern "C" uint32_t thunk_otafirme_vrfy(const void* hash, const br_ec_public_key* key, const void* sig, size_t len);
+make_stack_thunk(sureota_vrfy);
+extern "C" uint32_t thunk_sureota_vrfy(const void* hash, const br_ec_public_key* key, const void* sig, size_t len);
 
 static bool isP256(const BearSSL::PublicKey& k) { return k.isEC() && k.getEC()->curve == BR_EC_secp256r1; }
 
@@ -87,7 +87,7 @@ bool signatureOk(const char* pem, const std::string& payload, const std::string&
   uint8_t hash[32];
   hashMessage(payload, hash);
   stack_thunk_add_ref();
-  bool ok = stack_thunk_ptr && thunk_otafirme_vrfy(hash, k.getEC(), sig.data(), sig.size()) == 1;
+  bool ok = stack_thunk_ptr && thunk_sureota_vrfy(hash, k.getEC(), sig.data(), sig.size()) == 1;
   stack_thunk_del_ref();
   yield();
   return ok;
@@ -138,4 +138,4 @@ bool signatureOk(const char* pem, const std::string& payload, const std::string&
 
 #endif
 
-}  // namespace otafirme
+}  // namespace sureota

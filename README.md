@@ -1,4 +1,4 @@
-# OtaFirme
+# SureOTA
 
 Actualizaciones por internet (OTA) firmadas para **ESP32 y ESP8266** con Arduino. El equipo solo instala lo que tú firmaste y, si es un ESP32 y la versión nueva falla, regresa solo a la anterior.
 
@@ -25,7 +25,7 @@ Necesitas Python 3.8+ y `openssl` en tu computadora.
 **1. Instalar.** En PlatformIO:
 
 ```ini
-lib_deps = symlink:///ruta/a/OtaFirme
+lib_deps = symlink:///ruta/a/SureOTA
 ```
 
 En Arduino IDE, copia la carpeta a `Arduino/libraries` e instala también ArduinoJson 7.
@@ -33,23 +33,23 @@ En Arduino IDE, copia la carpeta a `Arduino/libraries` e instala también Arduin
 **2. Crear tu llave** (una por producto):
 
 ```bash
-python3 tools/otafirme.py crear-llave mi-producto --salida src/ota_llave.h
+python3 tools/sureota.py crear-llave mi-producto --salida src/ota_llave.h
 ```
 
-La privada queda en `~/.otafirme`, cifrada con tu contraseña. **Guarda una copia fuera de la computadora:** sin ella no podrás volver a actualizar tus equipos. Nunca la subas al repositorio ni al servidor.
+La privada queda en `~/.sureota`, cifrada con tu contraseña. **Guarda una copia fuera de la computadora:** sin ella no podrás volver a actualizar tus equipos. Nunca la subas al repositorio ni al servidor.
 
 **3. Usarla en el firmware:**
 
 ```cpp
-#include <OtaFirme.h>
+#include <SureOTA.h>
 #include "ota_llave.h"
 
-OtaFirme ota;
+SureOTA ota;
 
 void setup() {
   // ... conecta el Wi-Fi ...
-  OtaFirmeConfig c;
-  c.identity = OTAFIRME_ID("mi-producto", "placa-v1", "1.0.0");
+  SureOTAConfig c;
+  c.identity = SUREOTA_ID("mi-producto", "placa-v1", "1.0.0");
   c.keys = {OTA_LLAVE_MI_PRODUCTO};
   c.manifestUrl = "https://ejemplo.com/ota/manifest.json";
   c.caCert = CERTIFICADO_RAIZ;
@@ -59,19 +59,19 @@ void setup() {
 void loop() { ota.handle(); }
 ```
 
-**4. Publicar una versión.** Sube el número en `OTAFIRME_ID`, compila y firma:
+**4. Publicar una versión.** Sube el número en `SUREOTA_ID`, compila y firma:
 
 ```bash
-python3 tools/otafirme.py firmar firmware.bin --llave mi-producto --porcentaje 10
+python3 tools/sureota.py firmar firmware.bin --llave mi-producto --porcentaje 10
 ```
 
 La herramienta lee producto, placa y versión del propio `.bin`. Sube la carpeta `publicar/`: primero los `.bin` y al final `manifest.json`. Cuando veas que va bien:
 
 ```bash
-python3 tools/otafirme.py porcentaje 1.1.0 100
+python3 tools/sureota.py porcentaje 1.1.0 100
 ```
 
-Para probar en tu red sin servidor: `otafirme.py servir --red`, con `c.allowInsecure = true` solo durante la prueba.
+Para probar en tu red sin servidor: `sureota.py servir --red`, con `c.allowInsecure = true` solo durante la prueba.
 
 Más en [`examples/`](examples): `Minimo`, `Completo` y `PortalLocal`.
 
@@ -94,7 +94,7 @@ El PlatformIO oficial solo trae Arduino 2. Para los chips nuevos usa [pioarduino
 **El ESP8266 no puede regresar solo.** Al reiniciar, copia la versión nueva encima de la anterior, así que no queda respaldo. La firma, la huella, el porcentaje y los canales funcionan igual, pero una versión firmada que no arranque solo se arregla por cable. Prueba más tiempo con pocos equipos. Además:
 
 - Necesita la hora (`configTime`) para comprobar el certificado del servidor.
-- Guarda su estado en LittleFS: llama a `LittleFS.begin()` antes que a `ota.begin()`. OtaFirme nunca lo formatea.
+- Guarda su estado en LittleFS: llama a `LittleFS.begin()` antes que a `ota.begin()`. SureOTA nunca lo formatea.
 - Con HTTPS usa alrededor de 30 KB de memoria libre durante la descarga (estimado, no medido).
 - El firmware nuevo debe caber en el espacio libre junto al actual.
 
@@ -155,14 +155,14 @@ Los equipos que se salten el paso 1 solo se podrán actualizar por cable. `--des
 Protege contra alguien que controle tu servidor, tu red o tu dominio: sin la llave privada no puede instalar nada. **No** protege contra:
 
 - Quien robe tu llave privada y su contraseña.
-- Quien tenga el equipo en la mano y lo grabe por USB. Para eso están Secure Boot y el cifrado de flash del ESP32, que OtaFirme no activa.
+- Quien tenga el equipo en la mano y lo grabe por USB. Para eso están Secure Boot y el cifrado de flash del ESP32, que SureOTA no activa.
 - Quien controle el servidor y decida *no* ofrecer una versión, o cambie el porcentaje o la dirección, que no van firmados.
 
 ## Otras opciones que conviene conocer
 
 Revisado en diciembre de 2026, según su propia documentación:
 
-| | OtaFirme | [esp32FOTA](https://github.com/chrisjoyce911/esp32FOTA) | [ESP32-OTA-Pull](https://github.com/mikalhart/ESP32-OTA-Pull) | [ElegantOTA](https://github.com/ayushsharma82/ElegantOTA) (gratuita) |
+| | SureOTA | [esp32FOTA](https://github.com/chrisjoyce911/esp32FOTA) | [ESP32-OTA-Pull](https://github.com/mikalhart/ESP32-OTA-Pull) | [ElegantOTA](https://github.com/ayushsharma82/ElegantOTA) (gratuita) |
 |---|---|---|---|---|
 | Firma del firmware | Obligatoria | Opcional | No la menciona | No (MD5) |
 | Regreso automático administrado | Sí (ESP32) | No lo menciona | No lo menciona | No lo menciona |
@@ -175,7 +175,7 @@ Revisado en diciembre de 2026, según su propia documentación:
 
 Si solo quieres una página para subir un `.bin` en tu mesa, ElegantOTA es mejor opción.
 
-**Lo que OtaFirme no hace:** actualizaciones diferenciales, firmware comprimido, cifrado del `.bin`, panel con el estado de todos los equipos, ni transportes MQTT/BLE ya hechos.
+**Lo que SureOTA no hace:** actualizaciones diferenciales, firmware comprimido, cifrado del `.bin`, panel con el estado de todos los equipos, ni transportes MQTT/BLE ya hechos.
 
 ## Desarrollo
 
@@ -185,6 +185,6 @@ python3 test/compilar/compilar.py n2   # compila los ejemplos (n2, n3, n4, 8266 
 QEMU=... python3 test/qemu/probar.py   # regreso automático en el emulador del ESP32
 ```
 
-El formato del manifiesto está en [docs/FORMATO.md](docs/FORMATO.md). Para otra plataforma, implementa `Flash`, `Source` y `Platform` de [`engine.h`](src/otafirme/engine.h).
+El formato del manifiesto está en [docs/FORMATO.md](docs/FORMATO.md). Para otra plataforma, implementa `Flash`, `Source` y `Platform` de [`engine.h`](src/sureota/engine.h).
 
 Licencia MIT.

@@ -1,13 +1,13 @@
 // Lee el manifiesto y el .bin que probar.py dejó en la partición de archivos y los instala con offer()/write().
 #include <Arduino.h>
-#include <OtaFirme.h>
+#include <SureOTA.h>
 #include <esp_partition.h>
 
 #include "variante.h"  // VERSION, MODO y la llave; lo escribe probar.py
 
-using namespace otafirme;
+using namespace sureota;
 
-OtaFirme ota;
+SureOTA ota;
 
 static void instalar() {
   const esp_partition_t* p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, nullptr);
@@ -32,8 +32,8 @@ static void instalar() {
 
 void setup() {
   Serial.begin(115200);
-  OtaFirmeConfig c;
-  c.identity = OTAFIRME_ID("qemu", "emulador", VERSION);
+  SureOTAConfig c;
+  c.identity = SUREOTA_ID("qemu", "emulador", VERSION);
   c.keys = {LLAVE};
   if (MODO == 4) c.minSignatures = 2;  // versión nueva mal configurada: begin() falla
   c.trialMs = 3000;

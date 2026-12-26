@@ -4,7 +4,7 @@
 
 #include "util.h"
 
-namespace otafirme {
+namespace sureota {
 
 namespace {
 
@@ -87,7 +87,7 @@ uint8_t rolloutBucket(const std::string& deviceId, const std::string& sha256) {
 Error Engine::begin(const Config& c) {
   ready_ = selected_ = false;
   cfg_ = c;
-  // "OTAFIRME1|producto|hardware|version|"
+  // "SUREOTA1|producto|hardware|version|"
   std::string id = c.identity ? c.identity : "";
   std::string part[4];
   size_t from = 0;
@@ -97,7 +97,7 @@ Error Engine::begin(const Config& c) {
     s = id.substr(from, bar - from);
     from = bar + 1;
   }
-  if (part[0] != "OTAFIRME1" || from != id.size()) return Error::BadConfig;
+  if (part[0] != "SUREOTA1" || from != id.size()) return Error::BadConfig;
   product_ = part[1];
   hardware_ = part[2];
   version_ = part[3];
@@ -212,7 +212,7 @@ Error Engine::offer(const char* manifest, size_t len, const std::string& baseUrl
 
 Error Engine::offerInner(const char* manifest, size_t len, const std::string& baseUrl) {
   JsonDocument d;
-  if (deserializeJson(d, manifest, len) || d["otafirme"].as<int>() != 1 || !d["packages"].is<JsonArrayConst>()) return Error::BadManifest;
+  if (deserializeJson(d, manifest, len) || d["sureota"].as<int>() != 1 || !d["packages"].is<JsonArrayConst>()) return Error::BadManifest;
 
   // Si ninguno sirve se informa la razón más útil: la del paquete que estuvo más cerca de instalarse.
   static const Error order[] = {Error::NoMatch, Error::BadManifest, Error::BadSignature, Error::UpToDate, Error::NoSpace,
@@ -538,4 +538,4 @@ void Engine::handle() {
   schedule(soon || !cfg_.checkEveryMs ? 30000 : cfg_.checkEveryMs);
 }
 
-}  // namespace otafirme
+}  // namespace sureota

@@ -1,7 +1,7 @@
 // Lo mínimo: revisa un manifiesto cada 6 horas, instala lo que esté bien firmado y se regresa solo si falla.
-// 1. python3 tools/otafirme.py crear-llave mi-producto --salida examples/Minimo/ota_llave.h
+// 1. python3 tools/sureota.py crear-llave mi-producto --salida examples/Minimo/ota_llave.h
 // 2. Pon tu Wi-Fi, tu dirección y el certificado raíz de tu servidor.
-#include <OtaFirme.h>
+#include <SureOTA.h>
 #if defined(ESP8266)
 #include <ESP8266WiFi.h>
 #else
@@ -12,7 +12,7 @@
 // Certificado raíz con el que se comprueba tu servidor (PEM).
 static const char* RAIZ = nullptr;
 
-OtaFirme ota;
+SureOTA ota;
 
 void setup() {
   Serial.begin(115200);
@@ -20,14 +20,14 @@ void setup() {
   WiFi.begin("TU_RED", "TU_CLAVE");
   configTime(0, 0, "pool.ntp.org");  // el ESP8266 necesita la hora para comprobar el certificado
 
-  OtaFirmeConfig c;
-  c.identity = OTAFIRME_ID("mi-producto", "placa-v1", "1.0.0");
+  SureOTAConfig c;
+  c.identity = SUREOTA_ID("mi-producto", "placa-v1", "1.0.0");
   c.keys = {OTA_LLAVE_MI_PRODUCTO};
   c.manifestUrl = "https://ejemplo.com/ota/manifest.json";
   c.caCert = RAIZ;
-  c.onEvent = [](otafirme::Event e, otafirme::Error err) { Serial.printf("OTA: evento %d, %s\n", (int)e, otafirme::errorText(err)); };
-  otafirme::Error e = ota.begin(c);
-  if (e != otafirme::Error::Ok) Serial.printf("OTA: %s\n", otafirme::errorText(e));
+  c.onEvent = [](sureota::Event e, sureota::Error err) { Serial.printf("OTA: evento %d, %s\n", (int)e, sureota::errorText(err)); };
+  sureota::Error e = ota.begin(c);
+  if (e != sureota::Error::Ok) Serial.printf("OTA: %s\n", sureota::errorText(e));
 }
 
 void loop() {

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""OtaFirme: crea llaves, firma versiones y arma la carpeta que se publica. Solo necesita Python 3.8+ y openssl.
+"""SureOTA: crea llaves, firma versiones y arma la carpeta que se publica. Solo necesita Python 3.8+ y openssl.
 
-  otafirme.py crear-llave NOMBRE [--salida src/ota_llave.h]
-  otafirme.py firmar FIRMWARE.bin --llave NOMBRE [--publicar publicar] [--porcentaje 100] ...
-  otafirme.py firmar ARCHIVOS.bin --llave NOMBRE --archivos --producto P --hardware H --version 1.2.3
-  otafirme.py porcentaje 1.2.3 25        cambia a cuántos equipos les toca (no pide la llave)
-  otafirme.py retirar 1.2.3              deja de ofrecer una versión
-  otafirme.py verificar --publica llave.pub.pem
-  otafirme.py servir                     servidor de prueba en esta computadora
+  sureota.py crear-llave NOMBRE [--salida src/ota_llave.h]
+  sureota.py firmar FIRMWARE.bin --llave NOMBRE [--publicar publicar] [--porcentaje 100] ...
+  sureota.py firmar ARCHIVOS.bin --llave NOMBRE --archivos --producto P --hardware H --version 1.2.3
+  sureota.py porcentaje 1.2.3 25        cambia a cuántos equipos les toca (no pide la llave)
+  sureota.py retirar 1.2.3              deja de ofrecer una versión
+  sureota.py verificar --publica llave.pub.pem
+  sureota.py servir                     servidor de prueba en esta computadora
 
-Las llaves privadas quedan en ~/.otafirme, cifradas con contraseña. La contraseña la pide openssl: este programa no la ve.
+Las llaves privadas quedan en ~/.sureota, cifradas con contraseña. La contraseña la pide openssl: este programa no la ve.
 """
 import argparse
 import base64
@@ -24,11 +24,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-PREFIJO = b"otafirme-v1\n"  # igual que SIGNATURE_PREFIX en src/otafirme/crypto.h
-CARPETA = Path(os.environ.get("OTAFIRME_LLAVES") or Path.home() / ".otafirme")
+PREFIJO = b"sureota-v1\n"  # igual que SIGNATURE_PREFIX en src/sureota/crypto.h
+CARPETA = Path(os.environ.get("SUREOTA_LLAVES") or Path.home() / ".sureota")
 NOMBRE = re.compile(r"[A-Za-z0-9._-]{1,32}\Z")
 VERSION = re.compile(r"\d{1,5}\.\d{1,5}\.\d{1,5}\Z", re.A)
-IDENTIDAD = re.compile(rb"OTAFIRME1\|([A-Za-z0-9._-]{1,32})\|([A-Za-z0-9._-]{1,32})\|(\d{1,5}\.\d{1,5}\.\d{1,5})\|")
+IDENTIDAD = re.compile(rb"SUREOTA1\|([A-Za-z0-9._-]{1,32})\|([A-Za-z0-9._-]{1,32})\|(\d{1,5}\.\d{1,5}\.\d{1,5})\|")
 MAX_MANIFIESTO = 16384  # igual que maxManifestBytes
 
 
@@ -40,14 +40,14 @@ def openssl(*args, **kw):
     programa = shutil.which("openssl")
     if not programa:
         error("falta openssl.")
-    if os.environ.get("OTAFIRME_CLAVE"):
+    if os.environ.get("SUREOTA_CLAVE"):
         kw.setdefault("stdin", subprocess.DEVNULL)  # openssl falla si la entrada es un socket (pasa en algunos CI)
     return subprocess.run([programa, *map(str, args)], **kw)
 
 
 def clave(opcion):
-    """Para automatizar: la contraseña puede venir en la variable OTAFIRME_CLAVE."""
-    return [opcion, "env:OTAFIRME_CLAVE"] if os.environ.get("OTAFIRME_CLAVE") else []
+    """Para automatizar: la contraseña puede venir en la variable SUREOTA_CLAVE."""
+    return [opcion, "env:SUREOTA_CLAVE"] if os.environ.get("SUREOTA_CLAVE") else []
 
 
 def escribir(ruta, texto):
@@ -75,7 +75,7 @@ def crear_llave(a):
     if privada.exists():
         error(f"{privada} ya existe.")
     CARPETA.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if not os.environ.get("OTAFIRME_CLAVE"):
+    if not os.environ.get("SUREOTA_CLAVE"):
         print("Elige una contraseña para la llave (no se ve al escribir).")
     temporal = privada.with_suffix(".nueva")
     temporal.unlink(missing_ok=True)
@@ -137,10 +137,10 @@ def leer_manifiesto(carpeta, obligatorio=True):
     if not ruta.exists():
         if obligatorio:
             error(f"no existe {ruta}.")
-        return {"otafirme": 1, "packages": []}
+        return {"sureota": 1, "packages": []}
     m = json.loads(ruta.read_text(encoding="utf-8"))
-    if m.get("otafirme") != 1:
-        error(f"{ruta} no es un manifiesto de OtaFirme.")
+    if m.get("sureota") != 1:
+        error(f"{ruta} no es un manifiesto de SureOTA.")
     return m
 
 
@@ -178,7 +178,7 @@ def firmar(a):
             error("no es un firmware de ESP32. Si son archivos (LittleFS/SPIFFS) usa --archivos.")
         ids = set(IDENTIDAD.findall(contenido))
         if len(ids) != 1:
-            error("el .bin debe tener una sola identidad. Usa OTAFIRME_ID(...) en la configuración y compila de nuevo.")
+            error("el .bin debe tener una sola identidad. Usa SUREOTA_ID(...) en la configuración y compila de nuevo.")
         leido = [x.decode() for x in ids.pop()]
         for pedido, real in zip((producto, hardware, version), leido):
             if pedido and pedido != real:

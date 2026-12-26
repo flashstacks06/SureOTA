@@ -19,7 +19,7 @@
 
 #include "engine.h"
 
-namespace otafirme {
+namespace sureota {
 
 #if defined(ESP32) && ESP_ARDUINO_VERSION_MAJOR >= 3
 using NetClient = NetworkClient;
@@ -85,9 +85,9 @@ class ArduinoPlatform : public Platform {
   void armDeadline(uint32_t ms);  // si se queda trabada a prueba, reinicia (y así se regresa)
 };
 
-}  // namespace otafirme
+}  // namespace sureota
 
-struct OtaFirmeConfig : otafirme::Config {
+struct SureOTAConfig : sureota::Config {
   const char* caCert = nullptr;
   bool allowInsecure = false;
   uint32_t httpTimeoutMs = 15000;
@@ -95,18 +95,18 @@ struct OtaFirmeConfig : otafirme::Config {
   std::vector<std::pair<std::string, std::string>> headers;
 };
 
-namespace otafirme {
+namespace sureota {
 // Base aparte para que existan antes que el motor, que guarda referencias a ellas.
 struct ArduinoParts {
   ArduinoPlatform platform;
   ArduinoFlash flash;
   HttpSource source;
 };
-}  // namespace otafirme
+}  // namespace sureota
 
-class OtaFirme : private otafirme::ArduinoParts, public otafirme::Engine {
+class SureOTA : private sureota::ArduinoParts, public sureota::Engine {
  public:
-  OtaFirme() : otafirme::Engine(platform, flash, source) {}
-  otafirme::Error begin(const OtaFirmeConfig& c);
+  SureOTA() : sureota::Engine(platform, flash, source) {}
+  sureota::Error begin(const SureOTAConfig& c);
 };
 #endif

@@ -5,10 +5,10 @@
 #include <map>
 #include <sstream>
 
-#include "../src/otafirme/engine.h"
-#include "../src/otafirme/util.h"
+#include "../src/sureota/engine.h"
+#include "../src/sureota/util.h"
 
-using namespace otafirme;
+using namespace sureota;
 
 static int fails = 0, checks = 0;
 #define CHECK(x) do { checks++; if (!(x)) { fails++; printf("FALLA %s:%d  %s\n", __FILE__, __LINE__, #x); } } while (0)
@@ -100,7 +100,7 @@ struct Rig {
   Config c;
   std::vector<Event> events;
   Rig() {
-    c.identity = OTAFIRME_ID("prod", "hw1", "1.0.0");
+    c.identity = SUREOTA_ID("prod", "hw1", "1.0.0");
     c.keys = {k1.c_str()};
     c.manifestUrl = URL;
     c.jitterPercent = 0;
@@ -150,7 +150,7 @@ static void testCases() {
     for (std::string x; std::getline(l, x, '|');) p.push_back(x);
     p.resize(9);
     Rig r;
-    std::string id = "OTAFIRME1|prod|hw1|" + p[2] + "|";
+    std::string id = "SUREOTA1|prod|hw1|" + p[2] + "|";
     r.c.identity = id.c_str();
     r.c.channel = p[3];
     r.c.keys.clear();
@@ -180,8 +180,8 @@ static void testCases() {
 static void testConfig() {
   auto bad = [](std::function<void(Config&)> f) { Rig r; f(r.c); SAME(r.begin(), Error::BadConfig); SAME(r.e.check(), Error::NotReady); r.run(60000); CHECK(!r.f.begins); };
   bad([](Config& c) { c.identity = nullptr; });
-  bad([](Config& c) { c.identity = "OTAFIRME1|a|b|1.0|"; });
-  bad([](Config& c) { c.identity = "OTAFIRME1|a|b|1.0.0|x"; });
+  bad([](Config& c) { c.identity = "SUREOTA1|a|b|1.0|"; });
+  bad([](Config& c) { c.identity = "SUREOTA1|a|b|1.0.0|x"; });
   bad([](Config& c) { c.keys.clear(); });
   bad([](Config& c) { c.keys = {"no es una llave"}; });
   bad([](Config& c) { c.keys = {k1.c_str(), k1.c_str()}; });
@@ -230,14 +230,14 @@ static void testPush() {
 
 // Un equipo completo: instala, reinicia con otro motor y se confirma o se regresa.
 static void testTrial() {
-  auto boot = [](Rig& from, Rig& to, bool newImage) { to.p.saved = from.p.saved; to.p.pending = newImage; to.c.identity = newImage ? "OTAFIRME1|prod|hw1|1.1.0|" : "OTAFIRME1|prod|hw1|1.0.0|"; to.begin(); };
+  auto boot = [](Rig& from, Rig& to, bool newImage) { to.p.saved = from.p.saved; to.p.pending = newImage; to.c.identity = newImage ? "SUREOTA1|prod|hw1|1.1.0|" : "SUREOTA1|prod|hw1|1.0.0|"; to.begin(); };
   Rig a;
   a.begin();
   a.run(60000);
   CHECK(a.saw(Event::Available) && a.saw(Event::Installing) && a.saw(Event::Installed) && a.p.restarts);
   { Rig b; boot(a, b, true); CHECK(b.e.onTrial()); SAME(b.e.offer(good.data(), good.size(), URL), Error::UpToDate);
     b.run(120000); CHECK(b.p.valid == 1 && !b.p.invalid && b.saw(Event::Confirmed)); CHECK(!b.e.onTrial());
-    Rig c; boot(b, c, false); c.c.identity = "OTAFIRME1|prod|hw1|1.1.0|"; c.run(1000); CHECK(!c.saw(Event::Reverted)); }
+    Rig c; boot(b, c, false); c.c.identity = "SUREOTA1|prod|hw1|1.1.0|"; c.run(1000); CHECK(!c.saw(Event::Reverted)); }
   { Rig b; b.s.down = true; boot(a, b, true); b.run(9 * 60000); CHECK(!b.p.valid && !b.p.invalid); b.run(2 * 60000); CHECK(b.p.invalid && !b.p.valid); }  // sin servidor
   { Rig b; b.c.healthy = [] { return false; }; boot(a, b, true); b.run(11 * 60000); CHECK(b.p.invalid && !b.p.valid); }
   { Rig b; b.s.files[URL] = slurp("caso_llave_ajena.json"); boot(a, b, true); b.run(11 * 60000); CHECK(b.p.invalid && !b.p.valid); }  // leer algo sin firma no la confirma
@@ -287,7 +287,7 @@ static void testTrial() {
   }
   { Rig b; b.f.failFinish = true; b.begin(); for (int i = 0; i < 3; i++) { SAME(b.e.check(), Error::Ok); SAME(b.e.install(), Error::Activate); } SAME(b.e.check(), Error::Blocked); CHECK(!b.p.restarts); }
   // Sin regreso automático (ESP8266): al arrancar la nueva solo avisa.
-  { Rig b; b.p.saved = a.p.saved; b.p.rollback = false; b.c.identity = "OTAFIRME1|prod|hw1|1.1.0|"; b.begin(); b.e.handle(); CHECK(b.saw(Event::Confirmed) && !b.e.onTrial()); }
+  { Rig b; b.p.saved = a.p.saved; b.p.rollback = false; b.c.identity = "SUREOTA1|prod|hw1|1.1.0|"; b.begin(); b.e.handle(); CHECK(b.saw(Event::Confirmed) && !b.e.onTrial()); }
 }
 
 static void testFilesystemAndSchedule() {

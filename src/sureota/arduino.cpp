@@ -1,4 +1,4 @@
-// Lo común a ESP32 y ESP8266: descargas por HTTP(S) y la clase OtaFirme.
+// Lo común a ESP32 y ESP8266: descargas por HTTP(S) y la clase SureOTA.
 #if defined(ARDUINO) && (defined(ESP32) || defined(ESP8266))
 #include "arduino.h"
 
@@ -6,7 +6,7 @@
 
 #include "util.h"
 
-namespace otafirme {
+namespace sureota {
 
 // ---- HTTP(S) -------------------------------------------------------------------------------------------------------
 
@@ -98,16 +98,16 @@ void HttpSource::close() {
 #endif
 }
 
-}  // namespace otafirme
+}  // namespace sureota
 
-otafirme::Error OtaFirme::begin(const OtaFirmeConfig& c) {
+sureota::Error SureOTA::begin(const SureOTAConfig& c) {
   source.caCert = c.caCert;
   source.allowInsecure = c.allowInsecure;
   source.timeoutMs = c.httpTimeoutMs;
   source.tlsRxBuffer = c.tlsRxBuffer;
   source.headers = c.headers;
-  source.headersOrigin = otafirme::urlOrigin(c.manifestUrl);
-  otafirme::Error e = otafirme::Engine::begin(c);
+  source.headersOrigin = sureota::urlOrigin(c.manifestUrl);
+  sureota::Error e = sureota::Engine::begin(c);
   // Se pregunta al arranque y no al motor: una versión nueva mal configurada también se tiene que regresar.
   uint32_t trial = c.trialMs ? c.trialMs : 600000;
   if (platform.pendingVerify()) platform.armDeadline(trial > 0x7fffffff ? 0xffffffff : trial * 2);

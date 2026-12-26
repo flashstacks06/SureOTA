@@ -1,7 +1,7 @@
 // Actualizar sin internet: una página en el equipo donde se suben manifest.json y el .bin.
-// Es también el ejemplo de cómo usar OtaFirme con cualquier otro medio (MQTT, BLE, SD): offer(), beginWrite(), write(), endWrite().
+// Es también el ejemplo de cómo usar SureOTA con cualquier otro medio (MQTT, BLE, SD): offer(), beginWrite(), write(), endWrite().
 // La firma se exige igual: la contraseña de la página no basta para instalar algo tuyo.
-#include <OtaFirme.h>
+#include <SureOTA.h>
 #if defined(ESP8266)
 #include <ESP8266WebServer.h>
 #include <ESP8266WiFi.h>
@@ -16,9 +16,9 @@ using Servidor = WebServer;
 const char* USUARIO = "admin";
 const char* CLAVE = "";  // obligatoria: vacía, el portal no se enciende
 
-OtaFirme ota;
+SureOTA ota;
 Servidor web(80);
-otafirme::Error resultado = otafirme::Error::NotReady;
+sureota::Error resultado = sureota::Error::NotReady;
 
 const char PAGINA[] PROGMEM = R"HTML(<!doctype html><html lang="es"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width"><title>Actualizar</title>
@@ -34,7 +34,7 @@ $("i").onclick = async () => {
   $("i").disabled = true;
   $("r").textContent = "Instalando...";
   try {
-    const h = {"X-OtaFirme": "1"};
+    const h = {"X-SureOTA": "1"};
     let r = await fetch("/manifiesto", {method: "POST", headers: {...h, "Content-Type": "application/json"}, body: await m.text()});
     if (r.ok) {
       const f = new FormData();
@@ -48,19 +48,19 @@ $("i").onclick = async () => {
 </script></html>)HTML";
 
 // La cabecera propia impide que otra página abierta en el navegador mande peticiones con la sesión del usuario.
-bool permitido() { return web.authenticate(USUARIO, CLAVE) && web.header("X-OtaFirme") == "1"; }
+bool permitido() { return web.authenticate(USUARIO, CLAVE) && web.header("X-SureOTA") == "1"; }
 
-void responder(otafirme::Error e) { web.send(e == otafirme::Error::Ok ? 200 : 400, "text/plain", otafirme::errorText(e)); }
+void responder(sureota::Error e) { web.send(e == sureota::Error::Ok ? 200 : 400, "text/plain", sureota::errorText(e)); }
 
 void recibir() {
   HTTPUpload& u = web.upload();
-  if (u.status == UPLOAD_FILE_START) resultado = permitido() ? ota.beginWrite() : otafirme::Error::Busy;
-  else if (resultado != otafirme::Error::Ok) return;
+  if (u.status == UPLOAD_FILE_START) resultado = permitido() ? ota.beginWrite() : sureota::Error::Busy;
+  else if (resultado != sureota::Error::Ok) return;
   else if (u.status == UPLOAD_FILE_WRITE) resultado = ota.write(u.buf, u.currentSize);
   else if (u.status == UPLOAD_FILE_END) resultado = ota.endWrite();
   else if (u.status == UPLOAD_FILE_ABORTED) {
     ota.abortWrite();
-    resultado = otafirme::Error::Cancelled;
+    resultado = sureota::Error::Cancelled;
   }
 }
 
@@ -69,18 +69,18 @@ void setup() {
   WiFi.mode(WIFI_STA);
   WiFi.begin("TU_RED", "TU_CLAVE");
 
-  OtaFirmeConfig c;
-  c.identity = OTAFIRME_ID("mi-producto", "placa-v1", "1.0.0");
+  SureOTAConfig c;
+  c.identity = SUREOTA_ID("mi-producto", "placa-v1", "1.0.0");
   c.keys = {OTA_LLAVE_MI_PRODUCTO};
   c.healthy = [] { return WiFi.status() == WL_CONNECTED; };  // sin manifestUrl, esto es lo que confirma la versión nueva
-  otafirme::Error e = ota.begin(c);
-  if (e != otafirme::Error::Ok) Serial.printf("OTA: %s\n", otafirme::errorText(e));
+  sureota::Error e = ota.begin(c);
+  if (e != sureota::Error::Ok) Serial.printf("OTA: %s\n", sureota::errorText(e));
   if (!CLAVE[0]) {
     Serial.println("Pon una CLAVE para encender el portal.");
     return;
   }
 
-  static const char* cabeceras[] = {"X-OtaFirme"};
+  static const char* cabeceras[] = {"X-SureOTA"};
   web.collectHeaders(cabeceras, (size_t)1);
   web.on("/", HTTP_GET, [] {
     if (!web.authenticate(USUARIO, CLAVE)) return web.requestAuthentication();
@@ -94,7 +94,7 @@ void setup() {
   web.on("/firmware", HTTP_POST, [] {
     if (!permitido()) return web.send(403, "text/plain", "prohibido");
     responder(resultado);
-    resultado = otafirme::Error::NotReady;
+    resultado = sureota::Error::NotReady;
     delay(500);  // que la respuesta alcance a salir antes de que handle() reinicie
   }, recibir);
   web.begin();

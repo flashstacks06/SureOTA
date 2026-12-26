@@ -15,7 +15,7 @@
 // Debe estar en este archivo (el que toda app usa): sola en otro .cpp, el enlazador podría descartarla sin avisar.
 extern "C" bool verifyRollbackLater() { return true; }
 
-namespace otafirme {
+namespace sureota {
 
 // ---- Flash ---------------------------------------------------------------------------------------------------------
 
@@ -56,7 +56,7 @@ std::string ArduinoPlatform::deviceId() {
 // Todo en un solo valor, para que se guarde completo o no se guarde.
 bool ArduinoPlatform::load(State& s) {
   Preferences p;
-  if (!p.begin("otafirme", false)) return false;
+  if (!p.begin("sureota", false)) return false;
   std::string v = p.isKey("estado") ? p.getString("estado").c_str() : "";
   p.end();
   return v.empty() || decodeState(v, s);
@@ -65,7 +65,7 @@ bool ArduinoPlatform::load(State& s) {
 bool ArduinoPlatform::save(const State& s) {
   std::string v = encodeState(s);
   Preferences p;
-  if (!p.begin("otafirme", false)) return false;
+  if (!p.begin("sureota", false)) return false;
   bool ok = p.putString("estado", v.c_str()) == v.size();
   p.end();
   return ok;
@@ -99,12 +99,12 @@ void ArduinoPlatform::armDeadline(uint32_t ms) {
     a.callback = [](void*) {
       if (ArduinoPlatform().pendingVerify()) esp_restart();
     };
-    a.name = "otafirme";
+    a.name = "sureota";
     esp_timer_handle_t t;
     if (esp_timer_create(&a, &t) == ESP_OK) armed = esp_timer_start_once(t, (uint64_t)ms * 1000) == ESP_OK;
   }
 }
 
-}  // namespace otafirme
+}  // namespace sureota
 
 #endif

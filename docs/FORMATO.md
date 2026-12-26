@@ -2,7 +2,7 @@
 
 ```json
 {
-  "otafirme": 1,
+  "sureota": 1,
   "packages": [
     {
       "payload": "<base64 de los datos firmados>",
@@ -21,7 +21,7 @@
  "image":"firmware", "size":912345, "sha256":"<64 hex en minúsculas>", "min_from":"1.0.0", "notes":"..."}
 ```
 
-- **Firma:** ECDSA P-256 con SHA-256 sobre `otafirme-v1\n` seguido de los **bytes exactos** de los datos decodificados. No se vuelve a armar el JSON, así que el orden y los espacios no importan.
+- **Firma:** ECDSA P-256 con SHA-256 sobre `sureota-v1\n` seguido de los **bytes exactos** de los datos decodificados. No se vuelve a armar el JSON, así que el orden y los espacios no importan.
 - `product`, `hardware` y `channel`: de 1 a 32 letras, números, `.`, `_` o `-`.
 - `version` y `min_from`: `N.N.N`, hasta 5 dígitos cada número. `min_from` y `notes` (hasta 500 bytes) son opcionales.
 - `image`: `firmware` o `filesystem`.

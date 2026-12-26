@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-namespace otafirme {
+namespace sureota {
 
 enum class Error : uint8_t {
   Ok = 0,
@@ -78,4 +78,4 @@ inline const char* errorText(Error e) {
   return "?";
 }
 
-}  // namespace otafirme
+}  // namespace sureota

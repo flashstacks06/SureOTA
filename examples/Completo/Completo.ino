@@ -1,5 +1,5 @@
 // Las opciones que suele necesitar un producto: canales, salud, no interrumpir el trabajo, progreso, archivos y avisos.
-#include <OtaFirme.h>
+#include <SureOTA.h>
 #if defined(ESP8266)
 #include <ESP8266WiFi.h>
 #include <LittleFS.h>
@@ -10,18 +10,18 @@
 
 static const char* RAIZ = nullptr;  // certificado raíz de tu servidor (PEM)
 
-OtaFirme ota;
+SureOTA ota;
 bool trabajando = false;   // por ejemplo, un motor encendido
 bool sensorBien = true;    // lo que para tu producto signifique «funciona»
 
-void aviso(otafirme::Event e, otafirme::Error err) {
-  using otafirme::Event;
+void aviso(sureota::Event e, sureota::Error err) {
+  using sureota::Event;
   switch (e) {
     case Event::Available: Serial.printf("Hay versión %s: %s\n", ota.package().version.c_str(), ota.package().notes.c_str()); break;
-    case Event::NoUpdate: Serial.printf("Nada que instalar (%s)\n", otafirme::errorText(err)); break;
+    case Event::NoUpdate: Serial.printf("Nada que instalar (%s)\n", sureota::errorText(err)); break;
     case Event::Installing: Serial.println("Instalando..."); break;
     case Event::Installed: Serial.println("Instalada"); break;
-    case Event::Failed: Serial.printf("Falló: %s, HTTP %d\n", otafirme::errorText(err), ota.httpStatus()); break;
+    case Event::Failed: Serial.printf("Falló: %s, HTTP %d\n", sureota::errorText(err), ota.httpStatus()); break;
     case Event::Confirmed: Serial.println("La versión nueva funciona"); break;
     case Event::Reverted: Serial.println("La versión nueva falló: se regresó a la anterior"); break;
   }
@@ -36,8 +36,8 @@ void setup() {
   WiFi.begin("TU_RED", "TU_CLAVE");
   configTime(0, 0, "pool.ntp.org");
 
-  OtaFirmeConfig c;
-  c.identity = OTAFIRME_ID("mi-producto", "placa-v1", "1.0.0");
+  SureOTAConfig c;
+  c.identity = SUREOTA_ID("mi-producto", "placa-v1", "1.0.0");
   c.keys = {OTA_LLAVE_MI_PRODUCTO};  // hasta 4: agrega aquí la siguiente para cambiar de llave
   c.manifestUrl = "https://ejemplo.com/ota/manifest.json";
   c.caCert = RAIZ;
@@ -55,8 +55,8 @@ void setup() {
     ultimo = p / 10;
   };
   c.onEvent = aviso;
-  otafirme::Error e = ota.begin(c);
-  if (e != otafirme::Error::Ok) Serial.printf("OTA: %s\n", otafirme::errorText(e));
+  sureota::Error e = ota.begin(c);
+  if (e != sureota::Error::Ok) Serial.printf("OTA: %s\n", sureota::errorText(e));
 }
 
 void loop() {

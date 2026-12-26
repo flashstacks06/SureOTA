@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pruebas en la computadora: python3 test/run.py
 
-Firma con tools/otafirme.py usando llaves desechables y comprueba el resultado con el mismo C++ que corre en el equipo.
+Firma con tools/sureota.py usando llaves desechables y comprueba el resultado con el mismo C++ que corre en el equipo.
 La primera vez descarga mbedtls y ArduinoJson (versiones fijas, con huella) a test/.deps.
 """
 import base64
@@ -21,7 +21,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 DEPS = RAIZ / "test" / ".deps"
-CLI = RAIZ / "tools" / "otafirme.py"
+CLI = RAIZ / "tools" / "sureota.py"
 MBED = ("https://github.com/Mbed-TLS/mbedtls/releases/download/v2.28.8/mbedtls-2.28.8.tar.bz2",
         "241c68402cef653e586be3ce28d57da24598eb0df13fcdea9d99bfce58717132")
 JSON = ("https://github.com/bblanchon/ArduinoJson/releases/download/v7.4.2/ArduinoJson-v7.4.2.h",
@@ -53,13 +53,13 @@ def dependencias():
 def cli(*args, ok=True, cwd=None):
     r = subprocess.run([sys.executable, CLI, *map(str, args)], cwd=cwd, env=AMBIENTE, capture_output=True, text=True)
     if (r.returncode == 0) != ok:
-        sys.exit(f"otafirme.py {' '.join(map(str, args))} -> {r.returncode}\n{r.stdout}{r.stderr}")
+        sys.exit(f"sureota.py {' '.join(map(str, args))} -> {r.returncode}\n{r.stdout}{r.stderr}")
     return r.stdout + r.stderr
 
 
 def firmware(version, *llaves, producto="prod", hardware="hw1", relleno=b"x"):
     publicas = b"".join((LLAVES / f"{k}.pub.pem").read_bytes() for k in llaves)
-    return b"\xe9" + f"OTAFIRME1|{producto}|{hardware}|{version}|\0".encode() + publicas + relleno * 20000
+    return b"\xe9" + f"SUREOTA1|{producto}|{hardware}|{version}|\0".encode() + publicas + relleno * 20000
 
 
 def datos(p):
@@ -166,12 +166,12 @@ def preparar(t):
     caso("firmware_primero", publicar("e", nuevo), "ok", archivos=1)
 
     # Manifiestos rotos
-    for nombre, m in (("vacio", ""), ("lista", "[]"), ("sin_paquetes", '{"otafirme":1}'), ("version_formato", '{"otafirme":2,"packages":[]}'),
+    for nombre, m in (("vacio", ""), ("lista", "[]"), ("sin_paquetes", '{"sureota":1}'), ("version_formato", '{"sureota":2,"packages":[]}'),
                       ("cortado", json.dumps(bueno)[:200])):
         caso(nombre, m, "manifiesto_invalido")
-    caso("nada", '{"otafirme":1,"packages":[]}', "sin_paquete")
-    caso("paquete_basura", {"otafirme": 1, "packages": [5, {}, {"payload": "@@"}, {"payload": "e30="}]}, "manifiesto_invalido")
-    caso("basura_y_bueno", {"otafirme": 1, "packages": [5, {}] + bueno["packages"]}, "ok")
+    caso("nada", '{"sureota":1,"packages":[]}', "sin_paquete")
+    caso("paquete_basura", {"sureota": 1, "packages": [5, {}, {"payload": "@@"}, {"payload": "e30="}]}, "manifiesto_invalido")
+    caso("basura_y_bueno", {"sureota": 1, "packages": [5, {}] + bueno["packages"]}, "ok")
     caso("nulo_en_version", con_datos(bueno, version="1.1.0\0x"), "manifiesto_invalido")
     (t / "casos.txt").write_text("\n".join(casos) + "\n")
 
@@ -181,7 +181,7 @@ def preparar(t):
         cli("firmar", t / "malo.bin", "--llave", llave, "--publicar", t / "z", *opciones, ok=False)
     rechaza(b"hola")
     rechaza(b"\xe9 sin identidad")
-    rechaza(firmware("1.1.0", "uno") + b"OTAFIRME1|prod|hw1|1.1.1|")
+    rechaza(firmware("1.1.0", "uno") + b"SUREOTA1|prod|hw1|1.1.1|")
     rechaza(firmware("1.1.0", "uno"), "--version", "1.2.0")
     rechaza(firmware("1.1.0", "uno"), "--porcentaje", "101")
     rechaza(firmware("1.1.0", "uno"), "--canal", "a/b")
@@ -231,7 +231,7 @@ def compilar(t, mbed):
         r = subprocess.run([os.environ.get("CXX", "c++"), "-std=gnu++11", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined",
                             "-isystem", str(DEPS), "-isystem", str(mbed / "include"), "-c", str(f), "-o", str(o)])
         return r.returncode, str(o)
-    fuentes = [RAIZ / "src/otafirme/engine.cpp", RAIZ / "src/otafirme/crypto.cpp", RAIZ / "test/test_engine.cpp"]
+    fuentes = [RAIZ / "src/sureota/engine.cpp", RAIZ / "src/sureota/crypto.cpp", RAIZ / "test/test_engine.cpp"]
     with concurrent.futures.ThreadPoolExecutor() as e:
         r = list(e.map(uno, fuentes))
     if any(c for c, _ in r):
@@ -245,7 +245,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         t = Path(d)
         LLAVES = t / "llaves"
-        AMBIENTE = {**os.environ, "OTAFIRME_LLAVES": str(LLAVES), "OTAFIRME_CLAVE": "solo-para-pruebas"}
+        AMBIENTE = {**os.environ, "SUREOTA_LLAVES": str(LLAVES), "SUREOTA_CLAVE": "solo-para-pruebas"}
         with concurrent.futures.ThreadPoolExecutor() as e:
             c = e.submit(compilar, t, mbed)
             preparar(t)

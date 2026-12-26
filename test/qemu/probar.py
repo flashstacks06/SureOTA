@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-CLI = AQUI.parent.parent / "tools" / "otafirme.py"
+CLI = AQUI.parent.parent / "tools" / "sureota.py"
 QEMU = os.environ.get("QEMU") or shutil.which("qemu-system-xtensa") or sys.exit(__doc__)
 CORE = Path(os.environ.get("PLATFORMIO_CORE_DIR") or Path.home() / ".platformio")
 BUILD = AQUI / ".pio" / "build" / "qemu"
@@ -65,7 +65,7 @@ def correr(ruta, hasta, segundos=240):
 def main():
     with tempfile.TemporaryDirectory() as d:
         t = Path(d)
-        amb = {**os.environ, "OTAFIRME_LLAVES": str(t / "k"), "OTAFIRME_CLAVE": "solo-para-pruebas"}
+        amb = {**os.environ, "SUREOTA_LLAVES": str(t / "k"), "SUREOTA_CLAVE": "solo-para-pruebas"}
         cli = lambda *a: subprocess.run([sys.executable, str(CLI), *map(str, a)], check=True, env=amb, stdout=subprocess.DEVNULL)
         cli("crear-llave", "k")
         publica = (t / "k" / "k.pub.pem").read_text()

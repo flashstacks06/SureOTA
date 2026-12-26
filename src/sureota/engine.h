@@ -9,7 +9,7 @@
 #include "crypto.h"
 #include "types.h"
 
-namespace otafirme {
+namespace sureota {
 
 // ---- Lo que cada plataforma debe dar -------------------------------------------------------------------------------
 
@@ -78,7 +78,7 @@ struct Package {
 };
 
 struct Config {
-  const char* identity = nullptr;  // OTAFIRME_ID("producto", "hardware", "1.2.3")
+  const char* identity = nullptr;  // SUREOTA_ID("producto", "hardware", "1.2.3")
   std::vector<const char*> keys;   // llaves públicas de confianza (hasta 4)
   uint8_t minSignatures = 1;       // cuántas llaves DISTINTAS deben haber firmado
 
@@ -188,8 +188,8 @@ class Engine {
 // Porcentaje 0-99 que le toca a un equipo para una imagen. Siempre el mismo; cambia de una versión a otra.
 uint8_t rolloutBucket(const std::string& deviceId, const std::string& sha256);
 
-}  // namespace otafirme
+}  // namespace sureota
 
 // Identidad del firmware. El texto queda dentro del .bin y la herramienta de firma lo lee de ahí: así la versión del
 // manifiesto nunca puede ser distinta de la compilada.
-#define OTAFIRME_ID(product, hardware, version) "OTAFIRME1|" product "|" hardware "|" version "|"
+#define SUREOTA_ID(product, hardware, version) "SUREOTA1|" product "|" hardware "|" version "|"

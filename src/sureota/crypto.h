@@ -12,7 +12,7 @@
 #include <mbedtls/md.h>
 #endif
 
-namespace otafirme {
+namespace sureota {
 
 class Sha256 {
  public:
@@ -36,10 +36,10 @@ class Sha256 {
 bool base64Decode(const char* in, size_t len, std::string& out);
 
 // Lo firmado es este prefijo seguido de los bytes exactos de los datos. El prefijo evita que una firma hecha con la
-// misma llave para otra cosa sirva aquí. tools/otafirme.py usa el mismo.
-static const char SIGNATURE_PREFIX[] = "otafirme-v1\n";
+// misma llave para otra cosa sirva aquí. tools/sureota.py usa el mismo.
+static const char SIGNATURE_PREFIX[] = "sureota-v1\n";
 
 bool signatureOk(const char* publicKeyPem, const std::string& payload, const std::string& derSignature);
 bool publicKeyOk(const char* pem);  // PEM de una llave EC P-256
 
-}  // namespace otafirme
+}  // namespace sureota
