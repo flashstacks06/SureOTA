@@ -22,9 +22,16 @@ sureota::Error resultado = sureota::Error::NotReady;
 
 const char PAGINA[] PROGMEM = R"HTML(<!doctype html><html lang="es"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width"><title>Actualizar</title>
+<style>
+body{font:16px system-ui,sans-serif;max-width:26rem;margin:3rem auto;padding:0 1rem;color:#10212e;background:#fff}
+label{display:block;margin:1rem 0;font-weight:600}
+input{display:block;margin-top:.4rem;font:inherit;font-weight:400;max-width:100%}
+button{font:inherit;font-weight:600;padding:.7rem 1.4rem;border:0;border-radius:.6rem;background:#0b6bcb;color:#fff}
+button:disabled{background:#4a5a67}
+</style>
 <h1>Actualizar</h1>
-<p><label>manifest.json <input id="m" type="file"></label></p>
-<p><label>Archivo .bin <input id="b" type="file"></label></p>
+<label>manifest.json <input id="m" type="file" accept=".json"></label>
+<label>Archivo .bin <input id="b" type="file" accept=".bin"></label>
 <button id="i">Instalar</button><p id="r" role="status"></p>
 <script>
 const $ = id => document.getElementById(id);

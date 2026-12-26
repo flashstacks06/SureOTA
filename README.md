@@ -1,44 +1,43 @@
-# SureOTA
+![SureOTA: actualizaciones por internet firmadas para ESP32 y ESP8266](docs/img/portada.svg)
 
-Actualizaciones por internet (OTA) firmadas para **ESP32 y ESP8266** con Arduino. El equipo solo instala lo que tú firmaste y, si es un ESP32 y la versión nueva falla, regresa solo a la anterior.
+[![pruebas](https://github.com/flashstacks06/SureOTA/actions/workflows/pruebas.yml/badge.svg)](https://github.com/flashstacks06/SureOTA/actions/workflows/pruebas.yml) [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 
-> **Estado: 0.1.0, sin probar en placas reales.** El motor tiene pruebas automáticas, el regreso automático se probó en el emulador de Espressif (ESP32) y los ejemplos compilan (ver [Compatibilidad](#compatibilidad)). Antes de usarla en equipos que no puedas alcanzar con un cable, completa la [lista de pruebas en placa](docs/PRUEBAS_EN_PLACA.md).
+Librería de Arduino para actualizar equipos por internet sin miedo a dejarlos inservibles. El equipo solo instala lo que **tú firmaste** y, si es un ESP32 y la versión nueva falla, **regresa solo a la anterior**.
 
-## Qué hace
+> **Versión 0.1.0, sin probar en placas reales.** El motor tiene pruebas automáticas, el regreso automático se probó en el emulador de Espressif (ESP32) y los ejemplos compilan. Antes de usarla en equipos que no puedas alcanzar con un cable, completa la [lista de pruebas en placa](docs/PRUEBAS_EN_PLACA.md).
 
-- **Firma obligatoria** (ECDSA P-256), comprobada *antes* de borrar la flash. Cubre producto, hardware, canal, versión, tamaño y huella.
-- **Periodo de prueba** (ESP32): la versión nueva debe demostrar que funciona. Si no lo logra, se traba o se reinicia, el equipo vuelve a la anterior.
-- **Sin reinstalación sin fin:** una versión que falla 3 veces en un equipo queda bloqueada en él, junto con las anteriores. Publica el arreglo con un número mayor.
-- **No acepta versiones anteriores**, salvo que lo permitas.
-- **Despliegue por porcentaje:** 5 % hoy, 100 % mañana, sin volver a firmar.
-- **Canales** (`estable`, `beta`…), varios productos y placas en un mismo manifiesto, y versiones intermedias obligatorias.
+## Cómo funciona
+
+![Tú firmas en tu computadora, el servidor solo guarda archivos y el equipo comprueba la firma antes de instalar](docs/img/flujo.svg)
+
+La versión nueva entra **a prueba** (ESP32). Si no demuestra que funciona, el equipo vuelve a la anterior:
+
+![La versión nueva se confirma si funciona 30 segundos seguidos; si falla, regresa a la anterior y a la tercera falla se bloquea](docs/img/prueba.svg)
+
+## Qué incluye
+
+- **Firma obligatoria** (ECDSA P-256), comprobada *antes* de borrar la flash.
+- **Regreso automático** en ESP32, y bloqueo de una versión que falla 3 veces.
+- **Despliegue por porcentaje:** 10 % hoy, 100 % mañana, sin volver a firmar.
+- **Canales** (`estable`, `beta`…), varios productos y placas en un mismo manifiesto.
+- **Descargas que se reanudan** tras un corte.
 - **Cambio de llave** sin perder equipos, y opción de exigir varias firmas.
-- **Descargas que se reanudan** tras un corte, con reintentos cada vez más espaciados.
-- **Cualquier medio:** HTTP(S) incluido; MQTT, BLE, SD o una página local con `offer()` y `write()`.
-- **No interrumpe:** `canInstall` decide cuándo se puede instalar y reiniciar.
-- **Sin servidor especial:** se publica una carpeta de archivos estáticos.
+- **Cualquier medio:** HTTP(S) incluido; con unas líneas, también SD, MQTT o BLE.
+- **No interrumpe:** tú decides cuándo se puede instalar y reiniciar.
+- **Sin servidor especial:** se publica una carpeta de archivos.
 
 ## Empezar
 
-Necesitas Python 3.8+ y `openssl` en tu computadora.
-
-**1. Instalar.** En PlatformIO:
+Necesitas Python 3.8+ y `openssl`. La [guía paso a paso](docs/GUIA.md) lleva de cero a tu primera actualización.
 
 ```ini
-lib_deps = symlink:///ruta/a/SureOTA
+; platformio.ini
+lib_deps = https://github.com/flashstacks06/SureOTA.git#v0.1.0
 ```
-
-En Arduino IDE, copia la carpeta a `Arduino/libraries` e instala también ArduinoJson 7.
-
-**2. Crear tu llave** (una por producto):
 
 ```bash
 python3 tools/sureota.py crear-llave mi-producto --salida src/ota_llave.h
 ```
-
-La privada queda en `~/.sureota`, cifrada con tu contraseña. **Guarda una copia fuera de la computadora:** sin ella no podrás volver a actualizar tus equipos. Nunca la subas al repositorio ni al servidor.
-
-**3. Usarla en el firmware:**
 
 ```cpp
 #include <SureOTA.h>
@@ -59,21 +58,11 @@ void setup() {
 void loop() { ota.handle(); }
 ```
 
-**4. Publicar una versión.** Sube el número en `SUREOTA_ID`, compila y firma:
+Para publicar la siguiente versión, sube el número, compila y firma:
 
-```bash
-python3 tools/sureota.py firmar firmware.bin --llave mi-producto --porcentaje 10
-```
+![Salida de la herramienta: firma la versión 1.1.0 para el 10 % de los equipos, la verifica y sube el porcentaje a 100](docs/img/terminal.png)
 
-La herramienta lee producto, placa y versión del propio `.bin`. Sube la carpeta `publicar/`: primero los `.bin` y al final `manifest.json`. Cuando veas que va bien:
-
-```bash
-python3 tools/sureota.py porcentaje 1.1.0 100
-```
-
-Para probar en tu red sin servidor: `sureota.py servir --red`, con `c.allowInsecure = true` solo durante la prueba.
-
-Más en [`examples/`](examples): `Minimo`, `Completo` y `PortalLocal`.
+> **Guarda una copia de tu llave privada** (`~/.sureota`) fuera de la computadora. Sin ella no podrás volver a actualizar tus equipos por internet.
 
 ## Compatibilidad
 
@@ -91,6 +80,8 @@ Más en [`examples/`](examples): `Minimo`, `Completo` y `PortalLocal`.
 
 El PlatformIO oficial solo trae Arduino 2. Para los chips nuevos usa [pioarduino](https://github.com/pioarduino/platform-espressif32) o Arduino IDE.
 
+![El ESP32 conserva la versión anterior en otra partición; el ESP8266 la reemplaza al reiniciar](docs/img/copias.svg)
+
 **El ESP8266 no puede regresar solo.** Al reiniciar, copia la versión nueva encima de la anterior, así que no queda respaldo. La firma, la huella, el porcentaje y los canales funcionan igual, pero una versión firmada que no arranque solo se arregla por cable. Prueba más tiempo con pocos equipos. Además:
 
 - Necesita la hora (`configTime`) para comprobar el certificado del servidor.
@@ -100,63 +91,22 @@ El PlatformIO oficial solo trae Arduino 2. Para los chips nuevos usa [pioarduino
 
 En todos los ESP32 hace falta una tabla de particiones con **dos** espacios de app (`ota_0` y `ota_1`). La mayoría de las predeterminadas los tiene; `huge_app` no.
 
-## Cómo decide si la versión nueva funciona (ESP32)
+## Documentación
 
-Queda confirmada cuando, durante `stableMs` seguidos (30 s):
+| | |
+|---|---|
+| [Guía paso a paso](docs/GUIA.md) | De cero a tu primera actualización |
+| [Publicar](docs/PUBLICAR.md) | Dónde subir los archivos, porcentajes, canales, retirar una versión |
+| [Prueba y regreso](docs/REGRESO.md) | Cómo decide si la versión nueva funciona |
+| [Recetas](docs/RECETAS.md) | SD, MQTT, BLE, portal local, cambio de llave, archivos, watchdog |
+| [Referencia](docs/REFERENCIA.md) | Opciones, métodos, eventos y errores |
+| [Problemas comunes](docs/PROBLEMAS.md) | Qué hacer con cada error |
+| [Seguridad](docs/SEGURIDAD.md) | Contra qué protege y contra qué no |
+| [Formato del manifiesto](docs/FORMATO.md) | Para hacer tus propias herramientas |
+| [Pruebas en placa](docs/PRUEBAS_EN_PLACA.md) | Lista antes de vender equipos |
+| [Contribuir](CONTRIBUTING.md) | Correr las pruebas y agregar plataformas |
 
-1. pudo descargar el manifiesto y encontrar en él una firma válida para este equipo, es decir, **todavía puede recibir otra actualización**; y
-2. `healthy()` devuelve `true`, si la definiste. Pon ahí lo que para tu producto signifique «funciona».
-
-Si no lo logra en `trialMs` (10 min), se regresa. También se regresa con **cualquier reinicio antes de confirmarse**, incluido un corte de luz; en ese caso lo vuelve a intentar, hasta `maxAttempts`.
-
-- Si tu servidor está caído justo después de actualizar, los equipos se regresarán. Sube `trialMs` si te puede pasar.
-- Sin `manifestUrl` ni `healthy`, o con `manualConfirm`, tienes que llamar a `confirm()`.
-- Si `loop()` se traba, un reloj aparte reinicia al doble de `trialMs`. Ese último recurso no espera a `canInstall`.
-- Mientras está a prueba no acepta otra actualización: pisaría el respaldo.
-
-## Opciones
-
-| Opción | Predeterminado | Para qué |
-|---|---|---|
-| `identity`, `keys` | — | Obligatorias. Hasta 4 llaves públicas |
-| `minSignatures` | 1 | Cuántas llaves distintas deben haber firmado |
-| `manifestUrl`, `caCert`, `headers` | — | Las cabeceras solo se mandan al servidor del manifiesto, nunca a otro |
-| `allowInsecure` | no | Permite `http://` o no comprobar el certificado. La firma se exige igual |
-| `httpTimeoutMs`, `tlsRxBuffer` | 15 s, 16384 | El segundo, solo en ESP8266 |
-| `channel` | `estable` | Canal que sigue el equipo |
-| `deviceId` | MAC | Con él se reparte el porcentaje |
-| `checkEveryMs`, `firstCheckMs`, `jitterPercent` | 6 h, 15 s, 10 % | Cuándo revisar. 0 en el primero = solo con `check()` |
-| `autoInstall`, `autoReboot` | sí, sí | Apágalas para pedir permiso al usuario |
-| `allowDowngrade` | no | Aceptar versiones anteriores firmadas |
-| `allowFilesystem` | no | Aceptar imágenes de LittleFS/SPIFFS |
-| `downloadRetries`, `retryDelayMs`, `stallTimeoutMs` | 5, 2 s, 20 s | Tolerancia a cortes |
-| `trialMs`, `stableMs`, `maxAttempts`, `manualConfirm` | 10 min, 30 s, 3, no | Periodo de prueba |
-| `maxManifestBytes` | 16384 (4096 en ESP8266) | Unos 700 bytes por versión publicada |
-| `healthy`, `canInstall`, `cancelled`, `feed`, `onProgress`, `onEvent` | — | Funciones tuyas. `feed` es para alimentar el watchdog |
-
-**Métodos:** `check()`, `offer()`, `install()`, `beginWrite()`/`write()`/`endWrite()`/`abortWrite()`, `confirm()`, `revert()`, `reboot()`, `forgetFailures()`, `package()`, `canRollback()`.
-
-`handle()`, `check()` e `install()` **bloquean** mientras descargan. Si usas watchdog, dale al menos 60 s y define `feed`.
-
-## Casos especiales
-
-**Por MQTT, BLE o SD.** Pasa el manifiesto con `offer(texto, largo)`. Si responde `Ok`, llama a `beginWrite()`, luego a `write()` con los trozos en orden y al final a `endWrite()`. No lo hagas dentro del aviso de tu librería MQTT: guarda el mensaje y procésalo en `loop()`.
-
-**Cambiar de llave.**
-1. Crea la nueva y publica una versión firmada con la vieja que confíe en las dos: `c.keys = {VIEJA, NUEVA}`.
-2. Cuando todos los equipos la tengan, firma con la nueva y quita la vieja.
-
-Los equipos que se salten el paso 1 solo se podrán actualizar por cable. `--desde` obliga a pasar por esa versión, y para un `.bin` que ya solo confía en la nueva, firma con las dos: `--llave vieja --llave nueva --llave-saliente`.
-
-**Archivos (LittleFS/SPIFFS).** Se escriben encima de los actuales: **no hay respaldo ni regreso**, y un corte a la mitad los deja dañados hasta la siguiente instalación. Desmonta el sistema de archivos en `Event::Installing`. Se firman con `--archivos --producto P --hardware H --version V`; usa `--desde` si dependen de cierto firmware.
-
-## Seguridad
-
-Protege contra alguien que controle tu servidor, tu red o tu dominio: sin la llave privada no puede instalar nada. **No** protege contra:
-
-- Quien robe tu llave privada y su contraseña.
-- Quien tenga el equipo en la mano y lo grabe por USB. Para eso están Secure Boot y el cifrado de flash del ESP32, que SureOTA no activa.
-- Quien controle el servidor y decida *no* ofrecer una versión, o cambie el porcentaje o la dirección, que no van firmados.
+Ejemplos: [`Minimo`](examples/Minimo/Minimo.ino), [`Completo`](examples/Completo/Completo.ino) y [`PortalLocal`](examples/PortalLocal/PortalLocal.ino).
 
 ## Otras opciones que conviene conocer
 
@@ -177,14 +127,6 @@ Si solo quieres una página para subir un `.bin` en tu mesa, ElegantOTA es mejor
 
 **Lo que SureOTA no hace:** actualizaciones diferenciales, firmware comprimido, cifrado del `.bin`, panel con el estado de todos los equipos, ni transportes MQTT/BLE ya hechos.
 
-## Desarrollo
+## Licencia
 
-```bash
-python3 test/run.py                    # pruebas del motor y de la herramienta, en la computadora
-python3 test/compilar/compilar.py n2   # compila los ejemplos (n2, n3, n4, 8266 o un chip: n3-c6)
-QEMU=... python3 test/qemu/probar.py   # regreso automático en el emulador del ESP32
-```
-
-El formato del manifiesto está en [docs/FORMATO.md](docs/FORMATO.md). Para otra plataforma, implementa `Flash`, `Source` y `Platform` de [`engine.h`](src/sureota/engine.h).
-
-Licencia MIT.
+[MIT](LICENSE)

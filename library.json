@@ -4,6 +4,7 @@
   "description": "Actualizaciones OTA firmadas para ESP32 y ESP8266: ECDSA P-256, periodo de prueba con regreso automático, despliegue por porcentaje, reanudación y rotación de llaves.",
   "keywords": ["ota", "update", "firmware", "signature", "rollback", "esp32", "esp8266"],
   "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/flashstacks06/SureOTA.git" },
   "frameworks": "arduino",
   "platforms": ["espressif32", "espressif8266"],
   "headers": "SureOTA.h",
