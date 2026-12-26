@@ -35,6 +35,7 @@ void setup() {
   OtaFirmeConfig c;
   c.identity = OTAFIRME_ID("qemu", "emulador", VERSION);
   c.keys = {LLAVE};
+  if (MODO == 4) c.minSignatures = 2;  // versión nueva mal configurada: begin() falla
   c.trialMs = 3000;
   c.stableMs = 1000;
   c.healthy = [] { return MODO != 3; };

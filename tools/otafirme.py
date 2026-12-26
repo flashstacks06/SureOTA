@@ -187,6 +187,9 @@ def firmar(a):
         # Una versión sin la llave con la que se firma ya no podría recibir la siguiente.
         sin = [n for n in a.llave if "".join(rutas_llave(n)[1].read_text().split()).encode() not in b"".join(contenido.split())] \
             if all(rutas_llave(n)[1].exists() for n in a.llave) else []
+        if len(sin) == len(a.llave) and sin:
+            error("el .bin no lleva dentro ninguna de las llaves con las que lo firmas: después de instalarlo no podría "
+                  "comprobar nada y se regresaría. Fírmalo también con una llave en la que confíe.")
         if sin and not a.llave_saliente:
             error(f"el .bin no lleva dentro la llave pública «{', '.join(sin)}»: después de instalarlo rechazaría lo que "
                   "firmes con ella. Si es a propósito (cambio de llave), agrega --llave-saliente.")
@@ -327,7 +330,7 @@ def main():
     c.add_argument("--notas", default="")
     c.add_argument("--porcentaje", type=porcentaje_ok, default=100)
     c.add_argument("--url-base", default="", help="si los .bin están en otro lugar que el manifiesto")
-    c.add_argument("--llave-saliente", action="store_true", help="el .bin nuevo ya no confía en esta llave")
+    c.add_argument("--llave-saliente", action="store_true", help="el .bin nuevo ya no confía en alguna de las llaves con las que se firma")
     c.set_defaults(f=firmar)
     for nombre, f in (("porcentaje", porcentaje), ("retirar", retirar)):
         c = s.add_parser(nombre)

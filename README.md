@@ -8,7 +8,7 @@ Actualizaciones por internet (OTA) firmadas para **ESP32 y ESP8266** con Arduino
 
 - **Firma obligatoria** (ECDSA P-256), comprobada *antes* de borrar la flash. Cubre producto, hardware, canal, versión, tamaño y huella.
 - **Periodo de prueba** (ESP32): la versión nueva debe demostrar que funciona. Si no lo logra, se traba o se reinicia, el equipo vuelve a la anterior.
-- **Sin reinstalación sin fin:** una versión que falla 3 veces en un equipo queda bloqueada en él.
+- **Sin reinstalación sin fin:** una versión que falla 3 veces en un equipo queda bloqueada en él, junto con las anteriores. Publica el arreglo con un número mayor.
 - **No acepta versiones anteriores**, salvo que lo permitas.
 - **Despliegue por porcentaje:** 5 % hoy, 100 % mañana, sin volver a firmar.
 - **Canales** (`estable`, `beta`…), varios productos y placas en un mismo manifiesto, y versiones intermedias obligatorias.
@@ -85,7 +85,7 @@ Más en [`examples/`](examples): `Minimo`, `Completo` y `PortalLocal`.
 | ESP32-S2, S3, C3 | Compila | Compila | Compila |
 | ESP32-C5, C6, P4 | No existe | Compila | Compila |
 | ESP32-H2 (sin Wi-Fi: requiere otra red) | No existe | Compila | Compila |
-| ESP32-S31 | No existe | No existe | Sin compilar |
+| ESP32-S31 | No existe | No existe | Compila |
 | ESP32-C2, C61 | No existe | Sin compilar | Sin compilar |
 | ESP8266 (núcleo 3.1.2) | Compila, sin regreso automático | | |
 
@@ -146,7 +146,7 @@ Si no lo logra en `trialMs` (10 min), se regresa. También se regresa con **cual
 1. Crea la nueva y publica una versión firmada con la vieja que confíe en las dos: `c.keys = {VIEJA, NUEVA}`.
 2. Cuando todos los equipos la tengan, firma con la nueva y quita la vieja.
 
-Los equipos que se salten el paso 1 solo se podrán actualizar por cable. `--desde` obliga a pasar por esa versión, y `--llave-saliente` permite firmar un `.bin` que ya no confía en la llave con la que lo firmas.
+Los equipos que se salten el paso 1 solo se podrán actualizar por cable. `--desde` obliga a pasar por esa versión, y para un `.bin` que ya solo confía en la nueva, firma con las dos: `--llave vieja --llave nueva --llave-saliente`.
 
 **Archivos (LittleFS/SPIFFS).** Se escriben encima de los actuales: **no hay respaldo ni regreso**, y un corte a la mitad los deja dañados hasta la siguiente instalación. Desmonta el sistema de archivos en `Event::Installing`. Se firman con `--archivos --producto P --hardware H --version V`; usa `--desde` si dependen de cierto firmware.
 

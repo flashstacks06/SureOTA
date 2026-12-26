@@ -108,7 +108,9 @@ otafirme::Error OtaFirme::begin(const OtaFirmeConfig& c) {
   source.headers = c.headers;
   source.headersOrigin = otafirme::urlOrigin(c.manifestUrl);
   otafirme::Error e = otafirme::Engine::begin(c);
-  if (onTrial()) platform.armDeadline(c.trialMs > 0x7fffffff ? 0xffffffff : c.trialMs * 2);
+  // Se pregunta al arranque y no al motor: una versión nueva mal configurada también se tiene que regresar.
+  uint32_t trial = c.trialMs ? c.trialMs : 600000;
+  if (platform.pendingVerify()) platform.armDeadline(trial > 0x7fffffff ? 0xffffffff : trial * 2);
   return e;
 }
 #endif

@@ -259,6 +259,32 @@ static void testTrial() {
     if (i < 3) { SAME(e, Error::Ok); SAME(b.e.install(), Error::Ok); saved = b.p.saved; }
     else { SAME(e, Error::Blocked); b.run(7 * 3600 * 1000, 60000); CHECK(!b.f.begins); SAME(b.e.forgetFailures(), Error::Ok); SAME(b.e.check(), Error::Ok); }
   }
+  // Con dos versiones malas publicadas no puede ir y venir entre ellas.
+  {
+    std::string st;
+    int installs = 0;
+    Error e = Error::Ok;
+    for (int i = 0; i < 20; i++) {
+      Rig b;
+      b.p.saved = st;
+      std::string m = slurp("caso_dos_versiones.json");
+      b.begin();
+      e = b.e.offer(m.data(), m.size(), URL);
+      if (e != Error::Ok) break;
+      b.s.files["https://x.test/ota/prod-hw1-estable-firmware-1.2.0.bin"] = slurp("d/prod-hw1-estable-firmware-1.2.0.bin");
+      SAME(b.e.install(), Error::Ok);
+      installs++;
+      st = b.p.saved;
+    }
+    SAME(e, Error::Blocked);
+    CHECK(installs == 3);
+    Rig b;
+    b.p.saved = st;
+    b.begin();
+    std::string m = slurp("caso_arreglo.json");
+    SAME(b.e.offer(m.data(), m.size(), URL), Error::Ok);  // una versión mayor sí se acepta
+    CHECK(b.e.package().version == "1.3.0");
+  }
   { Rig b; b.f.failFinish = true; b.begin(); for (int i = 0; i < 3; i++) { SAME(b.e.check(), Error::Ok); SAME(b.e.install(), Error::Activate); } SAME(b.e.check(), Error::Blocked); CHECK(!b.p.restarts); }
   // Sin regreso automático (ESP8266): al arrancar la nueva solo avisa.
   { Rig b; b.p.saved = a.p.saved; b.p.rollback = false; b.c.identity = "OTAFIRME1|prod|hw1|1.1.0|"; b.begin(); b.e.handle(); CHECK(b.saw(Event::Confirmed) && !b.e.onTrial()); }

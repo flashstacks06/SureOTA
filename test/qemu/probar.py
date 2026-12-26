@@ -71,7 +71,7 @@ def main():
         publica = (t / "k" / "k.pub.pem").read_text()
         base = compilar("1.0.0", 0, publica)
         casos = {}
-        for nombre, modo in (("buena", 0), ("revienta", 1), ("trabada", 2), ("enferma", 3)):
+        for nombre, modo in (("buena", 0), ("revienta", 1), ("trabada", 2), ("enferma", 3), ("mal_configurada", 4)):
             nuevo = compilar("1.1.0", modo, publica)
             (t / f"{nombre}.bin").write_bytes(nuevo)
             cli("firmar", t / f"{nombre}.bin", "--llave", "k", "--publicar", t / nombre)
@@ -98,7 +98,7 @@ def main():
             else:
                 a, todo = correr(ruta, "^OFERTA version_bloqueada")
                 b = []
-                ok = (a.count("ARRANQUE 1.1.0 prueba=1 inicio=ok") == 3 and a.count("REGRESO") == 3 and
+                ok = (sum(x.startswith("ARRANQUE 1.1.0") for x in a) == 3 and a.count("REGRESO") == 3 and
                       a[-1] == "OFERTA version_bloqueada" and "CONFIRMADA" not in a)
             return nombre, ok, a + ["(corte de luz)"] + b, todo
 

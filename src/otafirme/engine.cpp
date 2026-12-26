@@ -274,7 +274,9 @@ Error Engine::offerInner(const char* manifest, size_t len, const std::string& ba
       reason(Error::NeedsNewer);
       continue;
     }
-    if (!fs && p.sha256 == st_.hash && st_.attempts >= cfg_.maxAttempts) {
+    // Bloquea también las anteriores: si no, con dos versiones malas publicadas iría y vendría entre ellas sin fin.
+    if (!fs && st_.attempts >= cfg_.maxAttempts && versionOk(st_.version) &&
+        compareVersions(p.version.c_str(), st_.version.c_str()) <= 0) {
       reason(Error::Blocked);
       continue;
     }

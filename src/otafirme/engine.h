@@ -107,7 +107,7 @@ struct Config {
   uint32_t trialMs = 10UL * 60 * 1000;  // si en este tiempo no se confirma, se regresa
   uint32_t stableMs = 30000;            // tiempo seguido funcionando para confirmarse
   bool manualConfirm = false;           // true: solo confirm() la confirma
-  uint8_t maxAttempts = 3;              // instalaciones fallidas de una misma imagen antes de bloquearla
+  uint8_t maxAttempts = 3;              // fallas antes de bloquear esa versión y las anteriores
 
   std::function<bool()> healthy;     // ¿el equipo funciona bien? Se suma a la revisión automática
   std::function<bool()> canInstall;  // ¿se puede instalar o reiniciar ahora?

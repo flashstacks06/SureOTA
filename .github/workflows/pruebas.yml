@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        grupo: [n2, n3-esp32, n3-s, n3-c, n3-h2, n3-p4, "8266"]
+        grupo: [n2, n3-esp32, n3-s, n3-c, n3-h2, n3-p4, n4-s31, "8266"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

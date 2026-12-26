@@ -145,6 +145,8 @@ def preparar(t):
     paso["packages"] = paso["packages"][2:]
     caso("intermedia_falta", paso, "falta_version_intermedia")
 
+    caso("arreglo", publicar("arreglo", firmware("1.3.0", "uno")), "ok", elegida="1.3.0")
+
     # Porcentaje
     for valor, espera in ((0, "aun_no_toca"), (100, "ok"), (-5, "aun_no_toca"), ("50", "aun_no_toca"), (999, "ok")):
         m = copy.deepcopy(bueno)
@@ -192,6 +194,11 @@ def preparar(t):
     (t / "malo.bin").write_bytes(nuevo)
     if "otro contenido" not in cli("firmar", t / "malo.bin", "--llave", "uno", "--publicar", t / "b2", ok=False):
         sys.exit("Aceptó dos contenidos con la misma versión.")
+    # Cambio de llave: el .bin que solo confía en la nueva debe llevar también la firma nueva, o nunca se confirmaría.
+    (t / "malo.bin").write_bytes(firmware("3.0.0", "dos"))
+    cli("firmar", t / "malo.bin", "--llave", "uno", "--llave-saliente", "--publicar", t / "cambio", ok=False)
+    cli("firmar", t / "malo.bin", "--llave", "uno", "--llave", "dos", "--publicar", t / "cambio", ok=False)
+    cli("firmar", t / "malo.bin", "--llave", "uno", "--llave", "dos", "--llave-saliente", "--publicar", t / "cambio")
     cli("crear-llave", "uno", ok=False)
     cli("crear-llave", "cuatro", "--salida", t / "llave.h")
     if "OTA_LLAVE_CUATRO" not in (t / "llave.h").read_text() or "PRIVATE" in (t / "llave.h").read_text():
