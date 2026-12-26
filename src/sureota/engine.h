@@ -144,6 +144,9 @@ class Engine {
   void reboot() { p_.restart(); }  // para arrancar la que se acaba de instalar
   Error forgetFailures();          // vuelve a permitir una versión bloqueada
 
+  // Un segundo aviso de eventos, además de onEvent. Lo usa el panel.
+  void observe(std::function<void(Event, Error)> f) { observer_ = std::move(f); }
+
   const Package& package() const { return pkg_; }
   bool hasPackage() const { return selected_; }
   bool canRollback() { return p_.canRollback(); }
@@ -156,6 +159,9 @@ class Engine {
   const std::string& product() const { return product_; }
   const std::string& hardware() const { return hardware_; }
   const std::string& deviceId() const { return deviceId_; }
+  const std::string& channel() const { return cfg_.channel; }
+  // Última versión instalada que no se ha confirmado (tras Reverted, la que falló). Vacía si no hay.
+  std::string failedVersion() const { return st_.hash.empty() ? std::string() : st_.version; }
 
  private:
   Error offerInner(const char* manifest, size_t len, const std::string& baseUrl);
@@ -166,7 +172,10 @@ class Engine {
   bool canInstall() { return !cfg_.canInstall || cfg_.canInstall(); }
   void feed() { if (cfg_.feed) cfg_.feed(); }
   void wait(uint32_t ms);
-  void emit(Event e, Error err = Error::Ok) { if (cfg_.onEvent) cfg_.onEvent(e, err); }
+  void emit(Event e, Error err = Error::Ok) {
+    if (observer_) observer_(e, err);
+    if (cfg_.onEvent) cfg_.onEvent(e, err);
+  }
   void trialStep();
   void schedule(uint32_t ms);
 
@@ -183,6 +192,7 @@ class Engine {
   bool wasHealthy_ = false, revertedNotice_ = false, confirmedNotice_ = false;
   uint32_t trialStart_ = 0, healthySince_ = 0, nextFrom_ = 0, nextWait_ = 0, done_ = 0;
   int status_ = 0;
+  std::function<void(Event, Error)> observer_;
 };
 
 // Porcentaje 0-99 que le toca a un equipo para una imagen. Siempre el mismo; cambia de una versión a otra.

@@ -20,6 +20,16 @@ Debe responder `206` con `Content-Range`.
 
 Con esa misma orden de `curl`, los servidores de GitHub respondieron bien en diciembre de 2026. No se han probado desde una placa.
 
+## Con SureOTA-Panel
+
+SureOTA-Panel es un servidor aparte, con usuario y contraseña, que guarda las versiones y muestra qué placas están en línea. En lugar de copiar la carpeta:
+
+```bash
+python3 tools/sureota.py subir --panel https://panel.ejemplo.com
+```
+
+Pide un acceso de terminal, que se crea en la sección Cuenta del panel. Después, el porcentaje se cambia en el panel, no en tu carpeta. En la placa, usa el ejemplo `ConPanel`.
+
 ## El certificado raíz
 
 `caCert` es el certificado de la autoridad que firmó el de tu servidor, en formato PEM. Si usas Let's Encrypt, están en [letsencrypt.org/certificates](https://letsencrypt.org/certificates/). Comprueba que es el correcto antes de grabarlo:
@@ -54,6 +64,8 @@ Sube `manifest.json` después de cada cambio. Al subir el porcentaje, los equipo
 python3 tools/sureota.py porcentaje 1.1.0 0    # frena; se puede reanudar
 python3 tools/sureota.py retirar 1.1.0         # deja de ofrecerla
 ```
+
+**Frena primero.** Un equipo que está probando la versión necesita encontrar en el manifiesto un paquete firmado para él. Con 0 % lo sigue encontrando; si retiras el único que había, regresa a la versión anterior.
 
 Los equipos que ya la confirmaron se quedan con ella. Para arreglarlos, publica una versión **mayor**, aunque sea el código anterior con otro número.
 

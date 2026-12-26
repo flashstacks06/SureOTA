@@ -233,7 +233,7 @@ def compilar(t, mbed):
                             "-Wno-unknown-warning-option", "-Wno-maybe-uninitialized",
                             "-isystem", str(DEPS), "-isystem", str(mbed / "include"), "-c", str(f), "-o", str(o)])
         return r.returncode, str(o)
-    fuentes = [RAIZ / "src/sureota/engine.cpp", RAIZ / "src/sureota/crypto.cpp", RAIZ / "test/test_engine.cpp"]
+    fuentes = [RAIZ / "src/sureota/engine.cpp", RAIZ / "src/sureota/crypto.cpp", RAIZ / "src/sureota/reporter.cpp", RAIZ / "test/test_engine.cpp"]
     with concurrent.futures.ThreadPoolExecutor() as e:
         r = list(e.map(uno, fuentes))
     if any(c for c, _ in r):

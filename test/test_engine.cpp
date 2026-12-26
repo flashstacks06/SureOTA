@@ -6,6 +6,7 @@
 #include <sstream>
 
 #include "../src/sureota/engine.h"
+#include "../src/sureota/reporter.h"
 #include "../src/sureota/util.h"
 
 using namespace sureota;
@@ -302,13 +303,51 @@ static void testFilesystemAndSchedule() {
   { int in = 0; std::string h(64, 'a'); for (int i = 0; i < 2000; i++) in += rolloutBucket("equipo" + std::to_string(i), h) < 25; CHECK(in > 420 && in < 580); }
 }
 
+struct FakeLink : Link {
+  FakePlatform& p;
+  std::string stored;
+  bool failLoad = false;
+  int answer = 200;
+  std::vector<std::string> bodies, secrets;
+  std::string url, code;
+  explicit FakeLink(FakePlatform& p) : p(p) {}
+  uint32_t millis() override { return p.now; }
+  uint32_t random() override { return 0xabcd1234u; }
+  bool loadSecret(std::string& s) override { s = stored; return !failLoad; }
+  bool saveSecret(const std::string& s) override { stored = s; return true; }
+  int post(const std::string& u, const std::string& b, const std::string& s, const std::string& c) override { url = u; code = c; bodies.push_back(b); secrets.push_back(s); return answer; }
+};
+
+static bool has(const std::string& s, const char* x) { return s.find(x) != std::string::npos; }
+
+static void testReporter() {
+  auto cfg = [] { ReportConfig c; c.url = "https://panel.test"; c.code = "abc"; return c; };
+  auto run = [](Rig& r, Reporter& rep, uint32_t ms) { for (uint32_t t = 0; t < ms; t += 1000) { r.p.now += 1000; r.e.handle(); rep.handle(); } };
+  { Rig r; FakeLink l(r.p); Reporter rep(r.e, l); SAME(rep.begin(cfg()), Error::BadConfig); r.begin(); ReportConfig c = cfg(); c.url = "panel"; SAME(rep.begin(c), Error::BadConfig); c = cfg(); c.code = ""; SAME(rep.begin(c), Error::BadConfig); l.failLoad = true; SAME(rep.begin(cfg()), Error::Storage); }
+  // Instala: avisa antes de reiniciar, y onEvent del usuario sigue funcionando.
+  { Rig r; FakeLink l(r.p); Reporter rep(r.e, l); r.c.firstCheckMs = 60000; r.begin(); SAME(rep.begin(cfg()), Error::Ok); run(r, rep, 30000);
+    CHECK(l.bodies.size() == 1 && l.url == "https://panel.test/api/avisos" && l.code == "abc" && l.secrets[0].size() == 64 && l.stored == l.secrets[0]);
+    CHECK(has(l.bodies[0], "\"version\":\"1.0.0\"") && has(l.bodies[0], "\"events\":[]"));
+    for (int i = 0; i < 60 && !r.p.restarts; i++) { r.p.now += 1000; r.e.handle(); if (!r.p.restarts) rep.handle(); }
+    CHECK(r.p.restarts && r.saw(Event::Installed) && has(l.bodies.back(), "\"event\":\"instalada\"") && has(l.bodies.back(), "1.1.0"));
+    Reporter again(r.e, l); again.begin(cfg()); CHECK(l.stored == l.secrets[0]); }
+  // Regresó y el panel no contesta: el aviso no se pierde y las actualizaciones siguen.
+  { Rig a; a.begin(); a.e.check(); a.e.install(); Rig r; r.p.saved = a.p.saved; r.c.autoInstall = false; r.c.checkEveryMs = 0; FakeLink l(r.p); l.answer = 0; Reporter rep(r.e, l); r.begin(); rep.begin(cfg()); run(r, rep, 600000);
+    size_t tries = l.bodies.size(); CHECK(tries >= 3 && tries <= 8); SAME(r.e.check(), Error::Ok); l.answer = 200; run(r, rep, 400000);
+    CHECK(has(l.bodies.back(), "\"event\":\"regreso\"") && has(l.bodies.back(), "\"version\":\"1.1.0\"")); size_t n = l.bodies.size(); run(r, rep, 400000); CHECK(l.bodies.size() > n && !has(l.bodies.back(), "regreso")); }
+  // Un panel caído no evita que la versión nueva se confirme.
+  { Rig a; a.begin(); a.e.check(); a.e.install(); Rig r; r.p.saved = a.p.saved; r.p.pending = true; r.c.identity = "SUREOTA1|prod|hw1|1.1.0|"; FakeLink l(r.p); l.answer = 0; Reporter rep(r.e, l); r.begin(); rep.begin(cfg()); run(r, rep, 120000); CHECK(r.p.valid == 1); }
+  // El mismo error repetido no llena la cola.
+  { Rig r; r.s.down = true; r.c.checkEveryMs = 60000; FakeLink l(r.p); l.answer = 500; Reporter rep(r.e, l); r.begin(); rep.begin(cfg()); run(r, rep, 3600000); const std::string& b = l.bodies.back(); CHECK(has(b, "\"error\":\"conexion\"") && b.find("conexion") == b.rfind("conexion")); }
+}
+
 int main(int argc, char** argv) {
   if (argc != 2) return 2;
   dir = argv[1];
   k1 = slurp("uno.pub.pem"); k2 = slurp("dos.pub.pem"); k3 = slurp("tres.pub.pem");
   good = slurp("caso_bueno.json"); bin = slurp("nuevo.bin");
   binUrl = "https://x.test/ota/prod-hw1-estable-firmware-1.1.0.bin";
-  testUtil(); testConfig(); testCases(); testDownload(); testPush(); testTrial(); testFilesystemAndSchedule();
+  testUtil(); testConfig(); testCases(); testDownload(); testPush(); testTrial(); testFilesystemAndSchedule(); testReporter();
   printf("%d comprobaciones, %d fallas\n", checks, fails);
   return fails ? 1 : 0;
 }

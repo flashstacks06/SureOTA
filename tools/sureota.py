@@ -7,12 +7,14 @@
   sureota.py porcentaje 1.2.3 25        cambia a cuántos equipos les toca (no pide la llave)
   sureota.py retirar 1.2.3              deja de ofrecer una versión
   sureota.py verificar --publica llave.pub.pem
+  sureota.py subir --panel https://...   sube a SureOTA-Panel lo que falte (acceso en SUREOTA_ACCESO)
   sureota.py servir                     servidor de prueba en esta computadora
 
 Las llaves privadas quedan en ~/.sureota, cifradas con contraseña. La contraseña la pide openssl: este programa no la ve.
 """
 import argparse
 import base64
+import getpass
 import hashlib
 import http.server
 import json
@@ -22,6 +24,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 PREFIJO = b"sureota-v1\n"  # igual que SIGNATURE_PREFIX en src/sureota/crypto.h
@@ -275,6 +279,47 @@ def verificar(a):
         sys.exit(1)
 
 
+class SinRedirigir(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a):
+        return None  # el acceso no se manda a otro servidor
+
+
+def subir(a):
+    panel = a.panel.rstrip("/")
+    if not re.match(r"https://|http://(localhost|127\.0\.0\.1)(:|$)", panel):
+        error("la dirección del panel debe ser https://")
+    acceso = os.environ.get("SUREOTA_ACCESO") or getpass.getpass("Acceso de terminal (se crea en el panel, en Cuenta): ")
+    abrir = urllib.request.build_opener(SinRedirigir)
+
+    def pedir(metodo, ruta, cuerpo, tipo):
+        q = urllib.request.Request(panel + ruta, data=cuerpo, method=metodo,
+                                   headers={"Authorization": f"Bearer {acceso.strip()}", "Content-Type": tipo})
+        try:
+            with abrir.open(q, timeout=120) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            try:
+                texto = json.loads(e.read())["error"]
+            except (ValueError, KeyError, TypeError):
+                texto = f"el panel respondió {e.code}"
+            error(texto)
+        except OSError as e:
+            error(f"no se pudo conectar con el panel: {e}")
+
+    for p in elegir(leer_manifiesto(a.publicar), a):
+        nombre = "{}/{} {} {} {}".format(*destino(datos_de(p)))
+        archivo = Path(a.publicar) / p["url"].rsplit("/", 1)[-1]
+        if not archivo.is_file():
+            error(f"falta {archivo}")
+        r = pedir("POST", "/api/releases", json.dumps({k: p[k] for k in ("payload", "signatures", "rollout")}).encode(), "application/json")
+        if r["ready"]:
+            print("Ya estaba:", nombre)
+            continue
+        pedir("PUT", f"/api/releases/{r['id']}/bin", archivo.read_bytes(), "application/octet-stream")
+        print("Subida:", nombre, f"{p['rollout']}%")
+    print("Desde ahora el porcentaje se cambia en el panel.")
+
+
 # ---- Servidor de prueba ----------------------------------------------------------------------------------------------
 
 class Servidor(http.server.SimpleHTTPRequestHandler):
@@ -343,6 +388,12 @@ def main():
     c = s.add_parser("verificar")
     c.add_argument("--publica", action="append", required=True)
     c.set_defaults(f=verificar)
+    c = s.add_parser("subir")
+    c.add_argument("--panel", required=True)
+    c.add_argument("--version")
+    for x in ("--producto", "--hardware", "--canal"):
+        c.add_argument(x)
+    c.set_defaults(f=subir)
     c = s.add_parser("servir")
     c.add_argument("--puerto", type=int, default=8000)
     c.add_argument("--red", action="store_true", help="visible para otros equipos de tu red")

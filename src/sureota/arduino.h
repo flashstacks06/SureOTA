@@ -60,8 +60,11 @@ class HttpSource : public Source {
   Error open(const std::string& url, uint32_t offset, Opened& out) override;
   int read(uint8_t* buf, size_t max) override;
   void close() override;
+  // Manda `body` (JSON). Devuelve el código HTTP, o 0 si no se pudo. No sigue redirecciones.
+  int post(const std::string& url, const std::string& body, const std::vector<std::pair<std::string, std::string>>& extra);
 
  private:
+  Error connect(const std::string& url);
 #if defined(ESP8266)
   std::unique_ptr<BearSSL::X509List> ca_;
 #endif

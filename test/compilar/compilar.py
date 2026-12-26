@@ -49,7 +49,7 @@ def main():
     llave()
     mal = 0
     for env in pedidos:
-        ejemplos = [AQUI / "sin_wifi"] if env.endswith("-h2") else [RAIZ / "examples" / x for x in ("Minimo", "Completo", "PortalLocal")]
+        ejemplos = [AQUI / "sin_wifi"] if env.endswith("-h2") else [RAIZ / "examples" / x for x in ("Minimo", "Completo", "PortalLocal", "ConPanel")]
         for ej in ejemplos:
             r = subprocess.run(["pio", "run", "-d", str(AQUI), "-e", env], env={**os.environ, "SUREOTA_EJEMPLO": str(ej)},
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

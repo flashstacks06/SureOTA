@@ -10,47 +10,54 @@ namespace sureota {
 
 // ---- HTTP(S) -------------------------------------------------------------------------------------------------------
 
+// Prepara el cliente para `url`, sin mandar nada todavía.
+Error HttpSource::connect(const std::string& url) {
+  close();
+  bool https = isHttps(url);
+  if ((!https || !caCert) && !allowInsecure) return Error::Insecure;
+  if (https) {
+#if defined(ESP8266)
+    auto* c = new BearSSL::WiFiClientSecure();
+    client_.reset(c);
+    if (caCert) {
+      if (time(nullptr) < 1700000000) return Error::ClockNotSet;  // BearSSL siempre revisa las fechas del certificado
+      ca_.reset(new BearSSL::X509List(caCert));
+      c->setTrustAnchors(ca_.get());
+    } else {
+      c->setInsecure();
+    }
+    c->setBufferSizes(tlsRxBuffer, 512);
+#else
+    auto* c = new NetClientSecure();
+    client_.reset(c);
+    if (caCert) c->setCACert(caCert);
+    else c->setInsecure();
+    c->setHandshakeTimeout((timeoutMs + 999) / 1000);
+#endif
+  } else {
+    client_.reset(new NetClient());
+  }
+  http_.reset(new HTTPClient());
+  http_->setReuse(false);
+  http_->useHTTP10(true);  // sin respuestas por trozos (chunked): así los bytes llegan tal cual
+#if !defined(ESP8266)
+  http_->setConnectTimeout((int32_t)timeoutMs);
+#endif
+  http_->setTimeout((uint16_t)(timeoutMs > 60000 ? 60000 : timeoutMs));
+  // Las redirecciones se siguen aquí para no mandar las cabeceras (tokens) a otro servidor ni bajar de https a http.
+  http_->setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+  if (!http_->begin(*client_, url.c_str())) {
+    close();
+    return Error::Connection;
+  }
+  return Error::Ok;
+}
+
 Error HttpSource::open(const std::string& first, uint32_t offset, Opened& out) {
   std::string url = first;
   for (int hop = 0; hop < 6; hop++) {
-    close();
-    bool https = isHttps(url);
-    if ((!https || !caCert) && !allowInsecure) return Error::Insecure;
-    if (https) {
-#if defined(ESP8266)
-      auto* c = new BearSSL::WiFiClientSecure();
-      client_.reset(c);
-      if (caCert) {
-        if (time(nullptr) < 1700000000) return Error::ClockNotSet;  // BearSSL siempre revisa las fechas del certificado
-        ca_.reset(new BearSSL::X509List(caCert));
-        c->setTrustAnchors(ca_.get());
-      } else {
-        c->setInsecure();
-      }
-      c->setBufferSizes(tlsRxBuffer, 512);
-#else
-      auto* c = new NetClientSecure();
-      client_.reset(c);
-      if (caCert) c->setCACert(caCert);
-      else c->setInsecure();
-      c->setHandshakeTimeout((timeoutMs + 999) / 1000);
-#endif
-    } else {
-      client_.reset(new NetClient());
-    }
-    http_.reset(new HTTPClient());
-    http_->setReuse(false);
-    http_->useHTTP10(true);  // sin respuestas por trozos (chunked): así los bytes llegan tal cual
-#if !defined(ESP8266)
-    http_->setConnectTimeout((int32_t)timeoutMs);
-#endif
-    http_->setTimeout((uint16_t)(timeoutMs > 60000 ? 60000 : timeoutMs));
-    // Las redirecciones se siguen aquí para no mandar las cabeceras (tokens) a otro servidor ni bajar de https a http.
-    http_->setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
-    if (!http_->begin(*client_, url.c_str())) {
-      close();
-      return Error::Connection;
-    }
+    Error e = connect(url);
+    if (e != Error::Ok) return e;
     if (urlOrigin(url) == headersOrigin)
       for (auto& h : headers) http_->addHeader(h.first.c_str(), h.second.c_str());
     if (offset) http_->addHeader("Range", ("bytes=" + std::to_string(offset) + "-").c_str());
@@ -76,6 +83,18 @@ Error HttpSource::open(const std::string& first, uint32_t offset, Opened& out) {
     return Error::Http;
   }
   return Error::Http;  // demasiadas redirecciones
+}
+
+int HttpSource::post(const std::string& url, const std::string& body, const std::vector<std::pair<std::string, std::string>>& extra) {
+  if (connect(url) != Error::Ok) {
+    close();
+    return 0;
+  }
+  http_->addHeader("Content-Type", "application/json");
+  for (auto& h : extra) http_->addHeader(h.first.c_str(), h.second.c_str());
+  int code = http_->POST((uint8_t*)body.data(), body.size());
+  close();
+  return code > 0 ? code : 0;
 }
 
 int HttpSource::read(uint8_t* buf, size_t max) {

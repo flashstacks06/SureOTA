@@ -106,7 +106,7 @@ En todos los ESP32 hace falta una tabla de particiones con **dos** espacios de a
 | [Pruebas en placa](docs/PRUEBAS_EN_PLACA.md) | Lista antes de vender equipos |
 | [Contribuir](CONTRIBUTING.md) | Correr las pruebas y agregar plataformas |
 
-Ejemplos: [`Minimo`](examples/Minimo/Minimo.ino), [`Completo`](examples/Completo/Completo.ino) y [`PortalLocal`](examples/PortalLocal/PortalLocal.ino).
+Ejemplos: [`Minimo`](examples/Minimo/Minimo.ino), [`Completo`](examples/Completo/Completo.ino), [`PortalLocal`](examples/PortalLocal/PortalLocal.ino) y [`ConPanel`](examples/ConPanel/ConPanel.ino).
 
 ## Otras opciones que conviene conocer
 
@@ -125,7 +125,7 @@ Revisado en diciembre de 2026, según su propia documentación:
 
 Si solo quieres una página para subir un `.bin` en tu mesa, ElegantOTA es mejor opción.
 
-**Lo que SureOTA no hace:** actualizaciones diferenciales, firmware comprimido, cifrado del `.bin`, panel con el estado de todos los equipos, ni transportes MQTT/BLE ya hechos.
+**Lo que SureOTA no hace:** actualizaciones diferenciales, firmware comprimido, cifrado del `.bin`, ni transportes MQTT/BLE ya hechos. El panel con el estado de todos los equipos es un proyecto aparte: SureOTA-Panel.
 
 ## Licencia
 

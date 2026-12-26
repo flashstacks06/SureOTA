@@ -61,6 +61,24 @@ Con `beginWrite()`/`endWrite()`, el reinicio lo hace `handle()` si `autoReboot` 
 
 Los errores y su solución están en [Problemas comunes](PROBLEMAS.md).
 
+## Panel (opcional)
+
+`#include <SureOTAPanel.h>` y `SureOTAPanel panel(ota);`. Avisa a SureOTA-Panel la versión y lo que pasó con las actualizaciones. Si el panel no responde, las actualizaciones siguen igual.
+
+| Opción | Predeterminado | Para qué |
+|---|---|---|
+| `url`, `code` | — | Dirección del panel y código de registro del producto |
+| `everyMs` | 5 min | Cada cuánto avisa. Mínimo 30 s |
+| `caCert`, `allowInsecure`, `tlsRxBuffer` | — | Igual que en `SureOTAConfig` |
+| `httpTimeoutMs` | 8 s | El aviso detiene `loop()` mientras se manda |
+
+| Método | Qué hace |
+|---|---|
+| `begin(config)` | Siempre después de `ota.begin()` |
+| `handle()` | En `loop()`, después de `ota.handle()` y solo con red |
+| `now()` | Avisa en el siguiente `handle()` |
+| `lastStatus()` | Último código HTTP. 0 = sin conexión; 403 = hay que permitir el registro de nuevo en el panel |
+
 ## Herramienta
 
 | Orden | Qué hace |
@@ -70,6 +88,7 @@ Los errores y su solución están en [Problemas comunes](PROBLEMAS.md).
 | `porcentaje VERSION N` | Cambia a cuántos equipos les toca |
 | `retirar VERSION` | Deja de ofrecer una versión |
 | `verificar --publica llave.pub.pem` | Comprueba firmas y archivos de la carpeta |
+| `subir --panel URL` | Sube a SureOTA-Panel lo que falte. `--version`, `--producto`, `--hardware`, `--canal`. `SUREOTA_ACCESO` da el acceso sin preguntarlo |
 | `servir [--red]` | Servidor de prueba |
 
 Todas menos `crear-llave` trabajan en la carpeta `publicar/`; se cambia con `--publicar`. `SUREOTA_LLAVES` cambia la carpeta de llaves y `SUREOTA_CLAVE` da la contraseña sin preguntarla (solo para pruebas automáticas).
