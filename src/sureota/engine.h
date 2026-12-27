@@ -1,5 +1,6 @@
 // Motor de actualizaciones. No conoce Arduino ni el ESP32: habla con el equipo por las interfaces de abajo.
 #pragma once
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <string>
@@ -118,6 +119,9 @@ struct Config {
   std::function<void(Event, Error)> onEvent;
 };
 
+// Estado de lo pedido con queueInstall().
+enum class JobState : uint8_t { Idle, Queued, Installing, Done, Failed };
+
 // ---- Motor ---------------------------------------------------------------------------------------------------------
 
 class Engine {
@@ -133,9 +137,20 @@ class Engine {
   Error offer(const char* manifest, size_t len, const std::string& baseUrl = "");
   // Descarga e instala el paquete elegido.
   Error install();
+  // Solo con allowUnsigned: baja e instala una dirección suelta, sin manifiesto. El servidor debe decir el tamaño.
+  // Un firmware debe ser de este producto y hardware. Image::Filesystem pide además allowFilesystem y BORRA los archivos
+  // que había: no hay copia de respaldo, ni siquiera si la descarga se corta.
+  Error installFrom(const std::string& url, Image image = Image::Firmware);
+  // Lo mismo, para pedirlo desde un servidor web: solo lo anota y lo hace el siguiente handle(). Avisa con eventos.
+  Error queueInstall(const std::string& url, Image image = Image::Firmware);
+  JobState jobState() const { return job_; }
+  Error jobError() const { return jobError_; }  // por qué terminó en JobState::Failed
 
   // Instalar el paquete elegido con bytes que llegan por otro medio, en orden.
   Error beginWrite();
+  // Solo con allowUnsigned: un firmware suelto, sin manifiesto. endWrite() exige que sea de este producto y hardware.
+  // Con Image::Filesystem se aplica lo mismo que en installFrom(): borra los archivos que había.
+  Error beginUpload(uint32_t size, Image image = Image::Firmware);
   Error write(const uint8_t* data, size_t len);
   Error endWrite();
   void abortWrite();
@@ -151,10 +166,14 @@ class Engine {
   const Package& package() const { return pkg_; }
   bool hasPackage() const { return selected_; }
   bool canRollback() { return p_.canRollback(); }
+  bool allowsUnsigned() const { return cfg_.allowUnsigned; }
+  bool allowsFilesystem() const { return cfg_.allowFilesystem; }
+  size_t capacity(Image image = Image::Firmware) { return flash_.capacity(image); }  // lo más grande que cabe
   bool onTrial() const { return trial_; }
   bool rebootPending() const { return rebootPending_; }
   bool writing() const { return writing_; }
   uint32_t written() const { return done_; }
+  uint32_t total() const { return total_; }  // tamaño de lo que se escribe o se escribió; 0 = aún no se sabe
   int httpStatus() const { return status_; }
   const std::string& version() const { return version_; }
   const std::string& product() const { return product_; }
@@ -169,6 +188,12 @@ class Engine {
   Error fetchManifest(std::string& out);
   Error installInner();
   Error writeInner(const uint8_t* data, size_t len);
+  Error endInner();
+  Error looseAllowed(Image image) const;
+  Error available();
+  void runJob();
+  void drop();             // descarta lo escrito, sin avisar
+  Error report(Error e);   // Installed o Failed, una sola vez por cada Installing
   Error openWithRules(const std::string& url, uint32_t offset, Source::Opened& o);
   bool canInstall() { return !cfg_.canInstall || cfg_.canInstall(); }
   void feed() { if (cfg_.feed) cfg_.feed(); }
@@ -178,6 +203,7 @@ class Engine {
     if (cfg_.onEvent) cfg_.onEvent(e, err);
   }
   bool blocked(const Package& pkg) const;
+  void findIdentity(const uint8_t* data, size_t len);
   bool trialExpired();
   void trialStep();
   void schedule(uint32_t ms);
@@ -196,6 +222,15 @@ class Engine {
   bool wasHealthy_ = false, revertedNotice_ = false, confirmedNotice_ = false;
   uint32_t trialStart_ = 0, healthySince_ = 0, nextFrom_ = 0, nextWait_ = 0, done_ = 0;
   int status_ = 0;
+  bool upload_ = false, foreign_ = false;  // imagen suelta: identidad que trae el .bin
+  bool owed_ = false;                      // se avisó Installing y falta el resultado
+  uint32_t results_ = 0, total_ = 0, holdFrom_ = 0, hold_ = 0;
+  // Atómico y escrito al final: queueInstall() puede llamarse desde otra tarea (servidor asíncrono).
+  std::atomic<JobState> job_{JobState::Idle};
+  Error jobError_ = Error::Ok;
+  std::string jobUrl_;
+  Image jobImage_ = Image::Firmware;
+  std::string tail_, found_;
   std::function<void(Event, Error)> observer_;
 };
 

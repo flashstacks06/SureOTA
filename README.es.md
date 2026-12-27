@@ -49,6 +49,7 @@ La versión nueva entra **a prueba** (ESP32). Si no demuestra que funciona, el e
 - **Canales** (`stable`, `beta`…), varios productos y placas en un mismo manifiesto.
 - **Descargas que se reanudan** tras un corte.
 - **Cambio de llave** sin perder equipos, y opción de exigir varias firmas.
+- **Actualizar desde el navegador:** `SureOTAPortal` pone una página `/update` en el equipo en tres líneas, con tu título y color. También hay versión para ESPAsyncWebServer (ESP32).
 - **Cualquier medio:** HTTP(S) incluido; con unas líneas, también SD, MQTT o BLE.
 - **No interrumpe:** tú decides cuándo se puede instalar y reiniciar.
 - **Sin servidor especial:** se publica una carpeta de archivos.
@@ -88,6 +89,7 @@ La librería es gratis y está completa: firma, actualiza y regresa a la versió
 | ESP32-S31 | No existe | No existe | Compila |
 | ESP32-C2, C61 | No existe | Sin compilar | Sin compilar |
 | ESP8266 (núcleo 3.1.2) | Compila, sin regreso automático | | |
+| Raspberry Pi Pico W y Pico 2 W (núcleo [arduino-pico](https://github.com/earlephilhower/arduino-pico)) | Compila, sin regreso automático | | |
 
 El PlatformIO oficial solo trae Arduino 2. Para los chips nuevos usa [pioarduino](https://github.com/pioarduino/platform-espressif32) o Arduino IDE.
 
@@ -99,6 +101,12 @@ El PlatformIO oficial solo trae Arduino 2. Para los chips nuevos usa [pioarduino
 - Guarda su estado en LittleFS: llama a `LittleFS.begin()` antes que a `ota.begin()`. SureOTA nunca lo formatea.
 - Con HTTPS usa alrededor de 30 KB de memoria libre durante la descarga (estimado, no medido).
 - El firmware nuevo debe caber en el espacio libre junto al actual.
+
+**Las Pico W y Pico 2 W** tampoco pueden regresar: lo dicho del ESP8266 sobre el respaldo, la hora y LittleFS vale también para ellas. Además:
+
+- Crea el proyecto con `new mi-producto --board rpipicow` (o `rpipico2w`): reserva el espacio de LittleFS donde la versión nueva espera el reinicio. No cambies ese tamaño entre versiones.
+- En un proyecto propio de PlatformIO agrega `lib_ignore = iLabs Hearth`.
+- No aceptan imágenes de archivos: borrarían ese espacio y el estado de SureOTA.
 
 En todos los ESP32 hace falta una tabla de particiones con **dos** espacios de app (`ota_0` y `ota_1`). La mayoría de las predeterminadas los tiene; `huge_app` no.
 
@@ -118,7 +126,7 @@ En todos los ESP32 hace falta una tabla de particiones con **dos** espacios de a
 | [Pruebas en placa](docs/PRUEBAS_EN_PLACA.md) | Lista antes de vender equipos |
 | [Contribuir](CONTRIBUTING.md) | Correr las pruebas y agregar plataformas |
 
-Ejemplos: [`Minimal`](examples/Minimal/Minimal.ino), [`Full`](examples/Full/Full.ino), [`LocalPortal`](examples/LocalPortal/LocalPortal.ino), [`NoSignature`](examples/NoSignature/NoSignature.ino) (sin llaves), [`ButtonInstall`](examples/ButtonInstall/ButtonInstall.ino) (instalar con botón), [`HealthCheck`](examples/HealthCheck/HealthCheck.ino) (tu propia comprobación), [`FromSDCard`](examples/FromSDCard/FromSDCard.ino) (desde tarjeta SD) y [`WithPanel`](examples/WithPanel/WithPanel.ino).
+Ejemplos: [`Minimal`](examples/Minimal/Minimal.ino), [`Full`](examples/Full/Full.ino), [`LocalPortal`](examples/LocalPortal/LocalPortal.ino) (actualizar desde el navegador), [`AsyncPortal`](examples/AsyncPortal/AsyncPortal.ino) (lo mismo con ESPAsyncWebServer), [`NoSignature`](examples/NoSignature/NoSignature.ino) (sin llaves), [`ButtonInstall`](examples/ButtonInstall/ButtonInstall.ino) (instalar con botón), [`HealthCheck`](examples/HealthCheck/HealthCheck.ino) (tu propia comprobación), [`FromSDCard`](examples/FromSDCard/FromSDCard.ino) (desde tarjeta SD) y [`WithPanel`](examples/WithPanel/WithPanel.ino).
 
 ## Otras opciones que conviene conocer
 
@@ -131,11 +139,11 @@ Revisado en diciembre de 2026, según su propia documentación:
 | Porcentaje de equipos | Sí | No lo menciona | No; por MAC | No |
 | Imagen de archivos | Sí | Sí | No la menciona | Sí |
 | Firmware comprimido | No | Sí | No lo menciona | No lo menciona |
-| Página web lista | Ejemplo sencillo | Sí | No | Sí, más completa |
-| RP2040 / RP2350 | No | No | No | Sí |
+| Página web lista | Sí | Sí | No | Sí |
+| RP2040 / RP2350 | Sí, con Wi-Fi (nuevo) | No | No | Sí |
 | Tiempo en uso | Nueva | Años | Años | Años |
 
-Si solo quieres una página para subir un `.bin` en tu mesa, ElegantOTA es mejor opción.
+Si solo quieres una página para subir un `.bin` en tu mesa, sirven las dos; ElegantOTA tiene años de uso.
 
 **Lo que SureOTA no hace:** actualizaciones diferenciales, firmware comprimido, cifrado del `.bin`, ni transportes MQTT/BLE ya hechos. Para ver el estado de todos los equipos está [SureOTA Pro](#librería-gratis-y-panel-de-pago).
 

@@ -65,6 +65,10 @@ if __name__ == "__main__":
         for e in ("Minimal", "Full", "LocalPortal", "WithPanel", "NoSignature", "ButtonInstall", "HealthCheck", "FromSDCard"):
             shutil.copytree(RAIZ / "examples" / e, T / e, ignore=shutil.ignore_patterns("ota_key.h"))
             sketches.append(T / e)
+        if all(p.startswith("esp32:") for p in placas):
+            exigir([ARDUINO, "lib", "install", "ESP Async WebServer", "Async TCP"])
+            shutil.copytree(RAIZ / "examples" / "AsyncPortal", T / "AsyncPortal")
+            sketches.append(T / "AsyncPortal")
         codigo, texto, _ = compilar(placas[0], T / "Minimal")
         mal = codigo == 0 or "ota_key.h is missing" not in texto
         print("MAL sin llave no avisa" if mal else "OK  sin llave avisa", flush=True)

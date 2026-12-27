@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+- Raspberry Pi Pico W (RP2040) y Pico 2 W (RP2350), con el núcleo arduino-pico y sin regreso automático. `sureota.py new --board rpipicow` o `rpipico2w`; `sign` y `send` aceptan su `.bin`.
+- `SureOTAPortal`: página en el equipo para actualizar desde el navegador, con progreso y contraseña. Sin firma basta el `.bin`; con llaves pide también el manifiesto.
+- El portal también puede, si lo activas: instalar desde una dirección, escribir LittleFS/SPIFFS, usar tu título y color, apagarse en marcha y abrirse sin contraseña.
+- `SureOTAAsyncPortal`: el mismo portal sobre ESPAsyncWebServer, solo en ESP32.
+- Motor: `beginUpload()`, `installFrom()` y `queueInstall()` instalan sin manifiesto (solo con `allowUnsigned`).
+- **Cambia:** cada `Installing` termina en un solo `Installed` o `Failed`, también con `install()`, `endWrite()` y `abortWrite()`. Antes solo los avisaba `handle()`.
+- El ejemplo `LocalPortal` usa `SureOTAPortal` y ahora viene sin firma.
 - Firma opcional: `c.allowUnsigned`, `new --unsigned` y `sign --unsigned`. Sigue activada de fábrica.
 - `sureota.py send`: compila, publica y sirve en un paso, desde la carpeta del proyecto.
 - `verify` ya no exige `--public-key` para lo que va sin firma (lo marca `UNSIGNED`).

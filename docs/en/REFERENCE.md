@@ -33,13 +33,16 @@ The `caCert` and key pointers must stay valid as long as you use `ota`: declare 
 | `offer(text, length, url)` | The same, with a manifest that arrived some other way. The URL is optional: it is the base for relative ones |
 | `install()` | Downloads and installs the chosen package |
 | `beginWrite()`, `write()`, `endWrite()`, `abortWrite()` | Install from bytes that arrive some other way, in order |
+| `beginUpload(size, image)` | Like `beginWrite()`, without a manifest. Only with `allowUnsigned`; rejects firmware for another product or board |
+| `installFrom(url, image)` | Downloads and installs a loose address, under the same rules |
+| `queueInstall(url, image)`, `jobState()`, `jobError()` | The same on the next `handle()`, and how it is going |
 | `confirm()` | "This version works" |
 | `revert()` | Goes back to the previous one and restarts. Only while on trial |
 | `reboot()` | Restarts, to boot what was just installed |
 | `forgetFailures()` | Allows a blocked version again |
 | `package()`, `hasPackage()` | The chosen package: `version`, `notes`, `size`, `image`… |
 | `onTrial()`, `rebootPending()`, `writing()`, `canRollback()` | Current state |
-| `written()`, `httpStatus()` | Bytes written and last HTTP code |
+| `written()`, `total()`, `capacity()`, `httpStatus()` | Bytes written, size, available room and last HTTP code |
 | `version()`, `product()`, `hardware()`, `deviceId()` | This device's data |
 
 With `beginWrite()`/`endWrite()`, `handle()` does the restart if `autoReboot` is on.
@@ -54,11 +57,11 @@ With `beginWrite()`/`endWrite()`, `handle()` does the restart if `autoReboot` is
 | `NoUpdate` | It checked and there is nothing to install; the error says why |
 | `Installing` | It is about to write to flash |
 | `Installed` | Written and verified |
-| `Failed` | It could not check or install |
+| `Failed` | It could not check or install, or it was cancelled |
 | `Confirmed` | The new version passed the trial. On ESP8266 it only means that it booted |
 | `Reverted` | The new version failed and the device went back to the previous one |
 
-`Available`, `NoUpdate`, `Installed` and `Failed` are only reported from `handle()`. If you call `check()` or `install()` yourself, use what they return.
+Each `Installing` ends in exactly one `Installed` or `Failed`, wherever it came from. `Available` and `NoUpdate` are only reported from `handle()`. If you call `check()` or `install()` yourself and they fail before `Installing`, only the return value says so.
 
 Errors and how to fix them are in [Troubleshooting](TROUBLESHOOTING.md).
 

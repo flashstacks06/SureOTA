@@ -44,3 +44,17 @@ Installed	LITERAL1
 Failed	LITERAL1
 Confirmed	LITERAL1
 Reverted	LITERAL1
+SureOTAPortal	KEYWORD1
+beginUpload	KEYWORD2
+SureOTAAsyncPortal	KEYWORD1
+installFrom	KEYWORD2
+queueInstall	KEYWORD2
+jobState	KEYWORD2
+jobError	KEYWORD2
+capacity	KEYWORD2
+total	KEYWORD2
+setEnabled	KEYWORD2
+setUrlMode	KEYWORD2
+setFilesystemMode	KEYWORD2
+setTitle	KEYWORD2
+setAccent	KEYWORD2

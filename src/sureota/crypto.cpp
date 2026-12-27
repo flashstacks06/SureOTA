@@ -1,6 +1,6 @@
 #include "crypto.h"
 
-#if defined(ESP8266)
+#if defined(SUREOTA_BEARSSL)
 #include <Arduino.h>
 #include <BearSSLHelpers.h>
 #include <StackThunk.h>
@@ -59,7 +59,7 @@ static void hashMessage(const std::string& payload, uint8_t hash[32]) {
   sha.finish(hash);
 }
 
-#if defined(ESP8266)
+#if defined(SUREOTA_BEARSSL)
 
 Sha256::Sha256() { reset(); }
 Sha256::~Sha256() {}
@@ -71,8 +71,14 @@ void Sha256::finish(uint8_t out[32]) { br_sha256_out(&c_, out); }
 extern "C" uint32_t sureota_vrfy(const void* hash, const br_ec_public_key* key, const void* sig, size_t len) {
   return br_ecdsa_vrfy_asn1_get_default()(br_ec_get_default(), hash, 32, key, sig, len);
 }
+#if defined(ESP8266)
 make_stack_thunk(sureota_vrfy);
 extern "C" uint32_t thunk_sureota_vrfy(const void* hash, const br_ec_public_key* key, const void* sig, size_t len);
+#else
+// En el Pico la macro se llama distinto y devuelve bool.
+make_stack_thunk_bool(sureota_vrfy, (const void* hash, const br_ec_public_key* key, const void* sig, size_t len), (hash, key, sig, len));
+extern "C" bool thunk_sureota_vrfy(const void* hash, const br_ec_public_key* key, const void* sig, size_t len);
+#endif
 
 static bool isP256(const BearSSL::PublicKey& k) { return k.isEC() && k.getEC()->curve == BR_EC_secp256r1; }
 

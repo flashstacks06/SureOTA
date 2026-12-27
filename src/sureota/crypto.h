@@ -1,4 +1,4 @@
-// SHA-256 y firma ECDSA P-256. En ESP8266 usa BearSSL; en lo demás, mbedtls. Las dos vienen con Arduino.
+// SHA-256 y firma ECDSA P-256. En ESP8266 y Pico usa BearSSL; en lo demás, mbedtls. Las dos vienen con Arduino.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -6,7 +6,11 @@
 
 #include <string>
 
-#if defined(ESP8266)
+#if defined(ESP8266) || (defined(ARDUINO_ARCH_RP2040) && !defined(ARDUINO_ARCH_MBED))
+#define SUREOTA_BEARSSL 1
+#endif
+
+#if defined(SUREOTA_BEARSSL)
 #include <bearssl/bearssl_hash.h>
 #else
 #include <mbedtls/md.h>
@@ -26,7 +30,7 @@ class Sha256 {
   std::string hex();
 
  private:
-#if defined(ESP8266)
+#if defined(SUREOTA_BEARSSL)
   br_sha256_context c_;
 #else
   mbedtls_md_context_t c_;

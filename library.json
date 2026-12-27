@@ -1,12 +1,12 @@
 {
   "name": "SureOTA",
   "version": "0.3.0",
-  "description": "Signed OTA updates for ESP32 and ESP8266: ECDSA P-256, trial period with automatic rollback on ESP32, percentage rollout, resumable downloads and key rotation.",
-  "keywords": ["ota", "update", "firmware", "signature", "rollback", "esp32", "esp8266"],
+  "description": "Signed OTA updates for ESP32, ESP8266 and Raspberry Pi Pico W / Pico 2 W: ECDSA P-256, trial period with automatic rollback on ESP32, percentage rollout, resumable downloads and key rotation.",
+  "keywords": ["ota", "update", "firmware", "signature", "rollback", "esp32", "esp8266", "rp2040", "rp2350"],
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/flashstacks06/SureOTA.git" },
   "frameworks": "arduino",
-  "platforms": ["espressif32", "espressif8266"],
+  "platforms": ["espressif32", "espressif8266", "raspberrypi"],
   "headers": "SureOTA.h",
   "dependencies": [{ "owner": "bblanchon", "name": "ArduinoJson", "version": "^7.2.0" }],
   "export": { "exclude": ["test", ".github"] }

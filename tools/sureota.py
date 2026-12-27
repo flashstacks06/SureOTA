@@ -54,6 +54,18 @@ def error(texto):
     sys.exit(f"Error: {texto}")
 
 
+def es_pico(contenido):
+    """.bin de RP2040 (segunda etapa de arranque con su CRC) o de RP2350 (marca de imagen). Un firmware de ESP empieza con 0xE9."""
+    if len(contenido) <= 0x3000 or contenido[:1] == b"\xe9":
+        return False
+    crc = 0xffffffff
+    for byte in contenido[:252]:
+        crc ^= byte << 24
+        for _ in range(8):
+            crc = ((crc << 1) ^ (0x04c11db7 if crc & 0x80000000 else 0)) & 0xffffffff
+    return crc == int.from_bytes(contenido[252:256], "little") or b"\xd3\xde\xff\xff" in contenido[:512]
+
+
 def openssl(*args, **kw):
     programa = shutil.which("openssl")
     if not programa:
@@ -145,7 +157,13 @@ esp8285 esp_wroom_02 espduino espectro espino espinotee espmxdevkit espresso_lit
 heltec_wifi_kit_8 huzzah inventone modwifi nodemcu nodemcuv2 oak phoenix_v1 phoenix_v2 sonoff_basic sonoff_s20
 sonoff_sv sonoff_th sparkfunBlynk thing thingdev wifi_slot wifiduino wifinfo wio_link wio_node xinabox_cw01
 """.split()
+# La Pico y la Pico 2 sin W no tienen Wi-Fi. El tamaño de LittleFS reparte la flash para que la versión nueva quepa dos veces.
+# «iLabs Hearth» viene con el núcleo y trae un Preferences.h: PlatformIO lo compilaría por los includes del ESP32 y falla.
+PICO = ("https://github.com/maxgerhardt/platform-raspberrypi.git\nboard_build.core = earlephilhower\n"
+        "board_build.filesystem_size = {0}\nlib_ignore = iLabs Hearth")
 PLATAFORMAS = (  # el PlatformIO oficial no trae los chips más nuevos
+    (r"^rpipicow$", PICO.format("1m")),
+    (r"^rpipico2w$", PICO.format("2m")),
     (r"esp32-?_?s31", PIOARDUINO.format("61.04.00") + "\nboard_build.partitions = min_spiffs.csv"),
     (r"esp32-?_?(c5|c6|p4)|(_|nano|tiny)c6$", PIOARDUINO.format("55.03.313") + "\nboard_build.partitions = min_spiffs.csv"),
     (r"", "espressif32"),
@@ -241,6 +259,9 @@ def nuevo(a):
         error(f"invalid board: {placa}")
     if re.search(r"esp32-?_?h2", placa, re.I):
         error("the ESP32-H2 has no Wi-Fi. See \"SD, MQTT, BLE\" in docs/en/RECIPES.md.")
+    if placa in ("rpipico", "rpipico2"):
+        error(f"the {placa} has no Wi-Fi: use {placa}w if your board is a W. See \"SD, MQTT, BLE\" in docs/en/RECIPES.md.")
+    pico = placa in ("rpipicow", "rpipico2w")
     if carpeta.exists():
         error(f"{carpeta} already exists.")
     if a.sin_firma:
@@ -278,17 +299,25 @@ def nuevo(a):
     if not a.sin_firma:
         escribir(codigo / "ota_key.h", cabecera(a.nombre))
     escribir(codigo / "wifi_config.h", llenar(WIFI))
-    escribir(principal, llenar(PRINCIPAL))
+    texto = llenar(PRINCIPAL)
+    if pico:  # LittleFS guarda el estado y la versión que se va a instalar: se monta siempre
+        texto = texto.replace("#if defined(ESP8266)\n#include <ESP8266WiFi.h>\n#include <LittleFS.h>\n#else\n#include <WiFi.h>\n#endif\n",
+                              "#include <LittleFS.h>\n#include <WiFi.h>\n")
+        texto = texto.replace("#if defined(ESP8266)\n  LittleFS.begin();  // SureOTA keeps its state here\n#endif\n",
+                              "  LittleFS.begin();  // SureOTA keeps its state and the next version here\n")
+    escribir(principal, texto)
     yo = Path(__file__).resolve()
     yo = ("python" if os.name == "nt" else "python3") + (f' "{yo}"' if " " in str(yo) else f" {yo}")
     falta = ([] if preguntar else [f"your Wi-Fi in {(codigo / 'wifi_config.h').relative_to(carpeta)}"]) + ([] if ip else [f"this computer's address in {principal.relative_to(carpeta)}"])
     print(f"\nProject created in {carpeta}/" + (f"\nBefore flashing, put {' and '.join(falta)}." if falta else ""))
     final = ("The board updates itself over Wi-Fi within a minute. It must be on the same network as this computer"
              + (f" ({ip})." if ip else "."))
+    particiones = ("Pico: in Tools > Flash Size choose one with a file system (FS) twice the size of your sketch." if pico
+                   else 'ESP32: in Tools > Partition Scheme choose one with OTA (not "Huge APP" nor "No OTA").')
     if a.arduino:
         print(f"""
 1. In the Arduino IDE open {principal.resolve()}, choose your board and port, and press Upload (by cable, once).
-   ESP32: in Tools > Partition Scheme choose one with OTA (not "Huge APP" nor "No OTA").
+   {particiones}
    Leave the Serial Monitor open at 115200.
 
 2. Publish an update. Change "1.0.0" to "1.1.0" in the sketch, choose Sketch > Export Compiled Binary and then, in a terminal
@@ -431,11 +460,14 @@ def firmar(a):
         if not (producto and hardware and version):
             error("--fs requires --product, --hardware and --version.")
     else:
+        if contenido[:4] == b"UF2\n":
+            error("this is a .uf2, only for copying to a Pico by USB. Sign the .bin (PlatformIO: .pio/build/BOARD/firmware.bin; "
+                  "Arduino IDE: the one that ends in .ino.bin).")
         # Tabla de particiones en 0x8000: es la flash completa (.merged.bin). En C3, S3 y otros también empieza con 0xE9.
         if contenido[0x8000:0x8002] == contenido[0x8020:0x8022] == b"\xaa\x50":
             error("this is the image of the whole flash (.merged.bin), only for flashing by cable. Sign the one that ends in .ino.bin.")
-        if contenido[:1] != b"\xe9":
-            error("this is not ESP32/ESP8266 firmware. For a file system image (LittleFS/SPIFFS) use --fs.")
+        if contenido[:1] != b"\xe9" and not es_pico(contenido):
+            error("this is not ESP32/ESP8266 or Raspberry Pi Pico firmware. For a file system image (LittleFS/SPIFFS) use --fs.")
         ids = set(IDENTIDAD.findall(contenido))
         if len(ids) != 1:
             error("the .bin must have a single identity. Use SUREOTA_ID(...) in the configuration and compile again.")
@@ -644,8 +676,9 @@ def main():
 
     c = s.add_parser("new", help="complete project, ready to flash")
     c.add_argument("nombre", metavar="NAME", help="product name; also the folder and the key")
-    c.add_argument("--board", help="PlatformIO board id, e.g. esp32-s3-devkitc-1, esp32-c3-devkitm-1, d1_mini (default: esp32dev). "
-                   "With --arduino it is only the name that identifies your hardware (default: board-v1)")
+    c.add_argument("--board", help="PlatformIO board id, e.g. esp32-s3-devkitc-1, esp32-c3-devkitm-1, d1_mini, rpipicow, rpipico2w (default: esp32dev). "
+                   "With --arduino it is only the name that identifies your hardware (default: board-v1); "
+                   "pass rpipicow or rpipico2w to get a sketch for the Pico")
     c.add_argument("--arduino", action="store_true", help="create an Arduino IDE sketch instead of a PlatformIO project")
     c.add_argument("--unsigned", dest="sin_firma", action="store_true", help="no signing keys: the board installs without checking who published")
     c.set_defaults(f=nuevo)

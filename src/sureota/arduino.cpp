@@ -1,6 +1,6 @@
-// Lo común a ESP32 y ESP8266: descargas por HTTP(S) y la clase SureOTA.
-#if defined(ARDUINO) && (defined(ESP32) || defined(ESP8266))
+// Lo común a todas las plataformas: descargas por HTTP(S) y la clase SureOTA.
 #include "arduino.h"
+#if defined(ARDUINO) && (defined(ESP32) || defined(ESP8266) || defined(SUREOTA_PICO))
 
 #include <time.h>
 
@@ -16,7 +16,7 @@ Error HttpSource::connect(const std::string& url) {
   bool https = isHttps(url);
   if ((!https || !caCert) && !allowInsecure) return Error::Insecure;
   if (https) {
-#if defined(ESP8266)
+#if defined(SUREOTA_BEARSSL)
     auto* c = new BearSSL::WiFiClientSecure();
     client_.reset(c);
     if (caCert) {
@@ -40,7 +40,7 @@ Error HttpSource::connect(const std::string& url) {
   http_.reset(new HTTPClient());
   http_->setReuse(false);
   http_->useHTTP10(true);  // sin respuestas por trozos (chunked): así los bytes llegan tal cual
-#if !defined(ESP8266)
+#if defined(ESP32)
   http_->setConnectTimeout((int32_t)timeoutMs);
 #endif
   http_->setTimeout((uint16_t)(timeoutMs > 60000 ? 60000 : timeoutMs));
@@ -112,7 +112,7 @@ void HttpSource::close() {
   if (http_) http_->end();
   http_.reset();  // antes que el cliente: todavía lo usa
   client_.reset();
-#if defined(ESP8266)
+#if defined(SUREOTA_BEARSSL)
   ca_.reset();
 #endif
 }

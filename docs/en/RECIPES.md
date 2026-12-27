@@ -63,7 +63,34 @@ Without `manifestUrl`, define `healthy()` or call `confirm()`: otherwise the new
 
 ## Local portal
 
-[`LocalPortal`](../../examples/LocalPortal/LocalPortal.ino) serves a page on the device itself for uploading the two files. The signature is required all the same.
+`SureOTAPortal` serves a page at `/update` on the device for uploading firmware from the browser:
+
+```cpp
+#include <SureOTAPortal.h>
+SureOTAWebServer web(80);
+SureOTAPortal portal(ota);
+// In setup(), after ota.begin():
+if (portal.begin(web, "admin", PASSWORD)) web.begin();
+// In loop():
+web.handleClient();
+ota.handle();
+```
+
+With `allowUnsigned` the `.bin` is enough; with keys it also asks for `manifest.json`. It uses HTTP: trusted networks only. Everything below is optional and off by default:
+
+| Option | What it does |
+|---|---|
+| `setTitle("Garden")`, `setAccent("#0f766e")` | Your own title and color |
+| `setUrlMode(true)` | Install from an address, without a manifest. Unsigned devices only; needs `c.caCert`, or `c.allowInsecure` for `http://` |
+| `setFilesystemMode(true)` | LittleFS/SPIFFS images. Needs `c.allowFilesystem`. **Erases the device's files, with no backup**. On ESP8266 it also erases SureOTA's state |
+| `setEnabled(false)` | Turns the portal off; can be changed at any time |
+| `allowNoPassword = true` | Before `begin()`. Anyone on the network can install |
+
+Example: [`LocalPortal`](../../examples/LocalPortal/LocalPortal.ino).
+
+### With ESPAsyncWebServer
+
+`SureOTAAsyncPortal` does the same on `ESP32Async/ESPAsyncWebServer`, on ESP32 only. Install that library separately (LGPL-3.0). In `loop()` call `portal.handle()` **instead of** `ota.handle()`. During an upload, `onEvent` and `onProgress` run in the server's task: keep them short. It cannot be combined with `SureOTAPanel` yet. Example: [`AsyncPortal`](../../examples/AsyncPortal/AsyncPortal.ino).
 
 | Properly signed | Altered or signed with another key |
 |---|---|

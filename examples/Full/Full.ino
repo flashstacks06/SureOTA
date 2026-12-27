@@ -4,6 +4,9 @@
 #include <ESP8266WiFi.h>
 #include <LittleFS.h>
 #else
+#if defined(ARDUINO_ARCH_RP2040)
+#include <LittleFS.h>
+#endif
 #include <WiFi.h>
 #endif
 #if __has_include("ota_key.h")
@@ -33,12 +36,12 @@ void onOtaEvent(sureota::Event e, sureota::Error err) {
 
 void setup() {
   Serial.begin(115200);
-#if defined(ESP8266)
+#if defined(ESP8266) || defined(ARDUINO_ARCH_RP2040)
   LittleFS.begin();  // before ota.begin(): the state is stored there
 #endif
   WiFi.mode(WIFI_STA);
   WiFi.begin("YOUR_NETWORK", "YOUR_PASSWORD");
-  configTime(0, 0, "pool.ntp.org");
+  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
 
   SureOTAConfig c;
   c.identity = SUREOTA_ID("my-product", "board-v1", "1.0.0");

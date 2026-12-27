@@ -49,6 +49,7 @@ The new version starts **on trial** (ESP32). If it does not prove that it works,
 - **Channels** (`stable`, `beta`…), several products and boards in one manifest.
 - **Downloads that resume** after a dropped connection.
 - **Key rotation** without losing devices, and optional multiple signatures.
+- **Update from the browser:** `SureOTAPortal` adds an `/update` page to the device in three lines, with your own title and color. There is also a version for ESPAsyncWebServer (ESP32).
 - **Any transport:** HTTP(S) included; SD, MQTT or BLE with a few lines.
 - **No interruptions:** you decide when it may install and restart.
 - **No special server:** you publish a folder of files.
@@ -88,6 +89,7 @@ The library is free and complete: it signs, updates and rolls back without the p
 | ESP32-S31 | Not available | Not available | Compiles |
 | ESP32-C2, C61 | Not available | Not built | Not built |
 | ESP8266 (core 3.1.2) | Compiles, no automatic rollback | | |
+| Raspberry Pi Pico W and Pico 2 W ([arduino-pico](https://github.com/earlephilhower/arduino-pico) core) | Compiles, no automatic rollback | | |
 
 The official PlatformIO platform only ships Arduino 2. For newer chips use [pioarduino](https://github.com/pioarduino/platform-espressif32) or the Arduino IDE.
 
@@ -99,6 +101,12 @@ The official PlatformIO platform only ships Arduino 2. For newer chips use [pioa
 - It stores its state in LittleFS: call `LittleFS.begin()` before `ota.begin()`. SureOTA never formats it.
 - With HTTPS it uses around 30 KB of free memory during the download (estimated, not measured).
 - The new firmware must fit in the free space next to the current one.
+
+**Pico W and Pico 2 W** cannot roll back either: what is said above about the ESP8266's backup, time and LittleFS applies to them. Also:
+
+- Create the project with `new my-product --board rpipicow` (or `rpipico2w`): it reserves the LittleFS space where the new version waits for the restart. Do not change that size between versions.
+- In your own PlatformIO project add `lib_ignore = iLabs Hearth`.
+- They do not accept file system images, which would erase that space and SureOTA's state.
 
 Every ESP32 needs a partition table with **two** app slots (`ota_0` and `ota_1`). Most default tables have them; `huge_app` does not.
 
@@ -118,7 +126,7 @@ Every ESP32 needs a partition table with **two** app slots (`ota_0` and `ota_1`)
 | [On-board tests](docs/en/BOARD_TESTS.md) | Checklist before selling devices |
 | [Contributing](docs/en/CONTRIBUTING.md) | Running the tests and adding platforms |
 
-Examples: [`Minimal`](examples/Minimal/Minimal.ino) (minimal), [`Full`](examples/Full/Full.ino) (full), [`LocalPortal`](examples/LocalPortal/LocalPortal.ino) (local portal), [`NoSignature`](examples/NoSignature/NoSignature.ino) (no keys), [`ButtonInstall`](examples/ButtonInstall/ButtonInstall.ino) (install on button press), [`HealthCheck`](examples/HealthCheck/HealthCheck.ino) (your own health check), [`FromSDCard`](examples/FromSDCard/FromSDCard.ino) (from an SD card) and [`WithPanel`](examples/WithPanel/WithPanel.ino) (with panel).
+Examples: [`Minimal`](examples/Minimal/Minimal.ino) (minimal), [`Full`](examples/Full/Full.ino) (full), [`LocalPortal`](examples/LocalPortal/LocalPortal.ino) (update from the browser), [`AsyncPortal`](examples/AsyncPortal/AsyncPortal.ino) (the same on ESPAsyncWebServer), [`NoSignature`](examples/NoSignature/NoSignature.ino) (no keys), [`ButtonInstall`](examples/ButtonInstall/ButtonInstall.ino) (install on button press), [`HealthCheck`](examples/HealthCheck/HealthCheck.ino) (your own health check), [`FromSDCard`](examples/FromSDCard/FromSDCard.ino) (from an SD card) and [`WithPanel`](examples/WithPanel/WithPanel.ino) (with panel).
 
 ## Other options worth knowing
 
@@ -131,11 +139,11 @@ Checked in December 2026, according to their own documentation:
 | Percentage of devices | Yes | Not mentioned | No; by MAC | No |
 | File system image | Yes | Yes | Not mentioned | Yes |
 | Compressed firmware | No | Yes | Not mentioned | Not mentioned |
-| Ready-made web page | Simple example | Yes | No | Yes, more complete |
-| RP2040 / RP2350 | No | No | No | Yes |
+| Ready-made web page | Yes | Yes | No | Yes |
+| RP2040 / RP2350 | Yes, with Wi-Fi (new) | No | No | Yes |
 | Time in use | New | Years | Years | Years |
 
-If you only want a page to upload a `.bin` at your desk, ElegantOTA is a better choice.
+If you only want a page to upload a `.bin` at your desk, both work; ElegantOTA has years of use behind it.
 
 **What SureOTA does not do:** differential updates, compressed firmware, `.bin` encryption, or ready-made MQTT/BLE transports. To see the state of every device there is [SureOTA Pro](#free-library-and-paid-panel).
 

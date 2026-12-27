@@ -11,6 +11,8 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent.parent
+sys.path.insert(0, str(RAIZ / "tools"))
+from sureota import es_pico  # la misma revisión que hace «sureota.py sign»
 
 
 def llave():
@@ -24,12 +26,16 @@ def llave():
 
 
 def revisar(env):
-    """verifyRollbackLater debe ser la de la librería (T): si es la débil de Arduino (W), nunca habría regreso."""
+    """verifyRollbackLater debe ser la de la librería (T): si es la débil de Arduino (W), nunca habría regreso.
+    El Pico no tiene regreso: ahí se revisa que el .bin sea uno que la herramienta acepta."""
     carpeta = AQUI / ".pio" / "build" / env
     contenido = (carpeta / "firmware.bin").read_bytes()
-    if contenido[:1] != b"\xe9" or len(set(re.findall(rb"SUREOTA1\|(?:mi-producto\|placa|my-product\|board)-v1\|1\.0\.0\|", contenido))) != 1:
+    pico = env.startswith("rp2")
+    if not (es_pico(contenido) if pico else contenido[:1] == b"\xe9"):
+        return "el .bin no es de " + ("Pico" if pico else "ESP")
+    if len(set(re.findall(rb"SUREOTA1\|(?:mi-producto\|placa|my-product\|board)-v1\|1\.0\.0\|", contenido))) != 1:
         return "la identidad no está en el .bin"
-    if env.startswith("8266"):
+    if pico or env.startswith("8266"):
         return None
     base = Path(os.environ.get("PLATFORMIO_CORE_DIR") or Path.home() / ".platformio")
     nms = sorted(base.glob("packages/toolchain-*/bin/*-nm")) + sorted(base.glob("packages/toolchain-*/*/bin/nm"))
@@ -68,8 +74,12 @@ def main():
     mal = 0
     for env in pedidos:
         ejemplos = [AQUI / "sin_wifi"] if env.endswith("-h2") else [RAIZ / "examples" / x for x in ("Minimal", "Full", "LocalPortal", "WithPanel", "NoSignature", "ButtonInstall", "HealthCheck", "FromSDCard")]
+        if env.startswith(("n3-esp32", "n3-s", "n3-c")):
+            ejemplos.append(RAIZ / "examples" / "AsyncPortal")
         for ej in ejemplos:
-            r = subprocess.run(["pio", "run", "-d", str(AQUI), "-e", env], env={**os.environ, "SUREOTA_EJEMPLO": str(ej)},
+            # AsyncTCP se nombra aquí porque estas pruebas están dentro de SureOTA y PlatformIO la toma por parte de ella.
+            libreria = "ESP32Async/ESPAsyncWebServer@^3.12.1\nESP32Async/AsyncTCP@^3.5.0" if ej.name == "AsyncPortal" else ""
+            r = subprocess.run(["pio", "run", "-d", str(AQUI), "-e", env], env={**os.environ, "SUREOTA_EJEMPLO": str(ej), "SUREOTA_LIBRERIA": libreria},
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             problema = revisar(env) if r.returncode == 0 else "no compiló"
             avisos = sorted(set(re.findall(r"^.*(?:src/sureota|examples)/.*warning:.*$", r.stdout, re.M)))
@@ -83,7 +93,8 @@ def main():
                 break
             mal += bool(problema)
         shutil.rmtree(AQUI / ".pio" / "build" / env, ignore_errors=True)
-    for env, placa in (("n2-esp32", "esp32dev"), ("n2-s3", "esp32-s3-devkitc-1"), ("n3-c6", "esp32-c6-devkitc-1"), ("8266-d1_mini", "d1_mini")):
+    for env, placa in (("n2-esp32", "esp32dev"), ("n2-s3", "esp32-s3-devkitc-1"), ("n3-c6", "esp32-c6-devkitc-1"), ("8266-d1_mini", "d1_mini"),
+                       ("rp2-picow", "rpipicow"), ("rp2-pico2w", "rpipico2w")):
         if env in pedidos:
             mal += proyecto_nuevo(placa)
     sys.exit(1 if mal else 0)

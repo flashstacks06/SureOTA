@@ -101,8 +101,11 @@ Error Engine::begin(const Config& c) {
   if (trial_) return Error::OnTrial;
   ready_ = selected_ = false;
   revertedNotice_ = confirmedNotice_ = false;
-  done_ = 0;
+  done_ = total_ = hold_ = 0;
   status_ = 0;
+  owed_ = false;
+  job_ = JobState::Idle;
+  jobError_ = Error::Ok;
   pkg_ = Package();
   cfg_ = c;
   // "SUREOTA1|producto|hardware|version|"
@@ -232,7 +235,7 @@ Error Engine::offer(const char* manifest, size_t len, const std::string& baseUrl
 }
 
 bool Engine::blocked(const Package& pkg) const {
-  return pkg.image == Image::Firmware && st_.attempts >= cfg_.maxAttempts && versionOk(st_.version) &&
+  return pkg.image == Image::Firmware && versionOk(pkg.version) && st_.attempts >= cfg_.maxAttempts && versionOk(st_.version) &&
          compareVersions(pkg.version.c_str(), st_.version.c_str()) <= 0;
 }
 
@@ -331,29 +334,168 @@ Error Engine::offerInner(const char* manifest, size_t len, const std::string& ba
 
 // ---- Instalar --------------------------------------------------------------------------------------------------------
 
-Error Engine::beginWrite() {
-  if (!ready_ || !selected_) return Error::NotReady;
+Error Engine::available() {
   if (writing_) return Error::Busy;
   if (trial_) return Error::OnTrial;
   if (rebootPending_) return Error::RebootPending;
-  if (!canInstall()) return Error::Busy;
+  return canInstall() ? Error::Ok : Error::Busy;
+}
+
+Error Engine::looseAllowed(Image image) const {
+  if (!ready_) return Error::NotReady;
+  if (!cfg_.allowUnsigned || (image == Image::Filesystem && !cfg_.allowFilesystem)) return Error::BadConfig;
+  return Error::Ok;
+}
+
+void Engine::drop() {
+  if (writing_) flash_.abort();
+  writing_ = false;
+}
+
+// Se llama con el estado ya al día: quien escucha puede volver a llamar al motor.
+Error Engine::report(Error e) {
+  if (!owed_) return e;
+  owed_ = false;
+  results_++;
+  if (job_ == JobState::Installing) {
+    jobError_ = e;
+    job_ = e == Error::Ok ? JobState::Done : JobState::Failed;
+  }
+  emit(e == Error::Ok ? Event::Installed : Event::Failed, e);
+  return e;
+}
+
+Error Engine::beginWrite() {
+  if (!ready_ || !selected_) return Error::NotReady;
+  Error e = available();
+  if (e != Error::Ok) return e;
   if (blocked(pkg_)) return Error::Blocked;
+  upload_ = pkg_.sha256.empty();  // sin manifiesto no hay huella que comparar
+  if (upload_) {
+    selected_ = false;  // no se puede repetir sin volver a subir
+    foreign_ = false;
+    tail_.clear();
+    found_.clear();
+  }
   // Si no se puede anotar qué versión de archivos quedó, se volvería a instalar en cada revisión.
-  if (pkg_.image == Image::Filesystem && !p_.save(st_)) return Error::Storage;
+  if (pkg_.image == Image::Filesystem) {
+    State next = st_;
+    // Se va a borrar: si la subida se corta, la versión anotada ya no sería cierta.
+    if (upload_) next.fsVersion.clear();
+    if (!p_.save(next)) return Error::Storage;
+    st_ = next;
+  }
+  done_ = 0;
+  total_ = pkg_.size;
+  owed_ = true;
   emit(Event::Installing);
   if (!flash_.begin(pkg_.image, pkg_.size)) {
     flash_.abort();
-    return Error::Flash;
+    return report(Error::Flash);
   }
   sha_.reset();
-  done_ = 0;
   writing_ = true;
   return Error::Ok;
 }
 
+Error Engine::beginUpload(uint32_t size, Image image) {
+  Error e = looseAllowed(image);
+  if (e != Error::Ok) return e;
+  if (job_ == JobState::Queued || job_ == JobState::Installing) return Error::Busy;
+  if ((e = available()) != Error::Ok) return e;
+  if (!size) return Error::SizeMismatch;
+  if (size > capacity(image)) return Error::NoSpace;
+  pkg_ = Package();
+  pkg_.product = product_;
+  pkg_.hardware = hardware_;
+  pkg_.image = image;
+  pkg_.size = size;
+  selected_ = true;
+  e = beginWrite();
+  selected_ = false;
+  return e;
+}
+
+Error Engine::installFrom(const std::string& url, Image image) {
+  Error e = looseAllowed(image);
+  if (e != Error::Ok) return e;
+  if (resolveUrl("", url).empty()) return Error::BadConfig;  // tiene que ser una dirección http(s) completa
+  if ((e = available()) != Error::Ok) return e;
+  pkg_ = Package();
+  pkg_.product = product_;
+  pkg_.hardware = hardware_;
+  pkg_.image = image;
+  pkg_.url = url;
+  selected_ = true;
+  e = installInner();
+  selected_ = false;
+  return e;
+}
+
+Error Engine::queueInstall(const std::string& url, Image image) {
+  Error e = looseAllowed(image);
+  if (e != Error::Ok) return e;
+  if (resolveUrl("", url).empty()) return Error::BadConfig;
+  if (writing_ || job_ == JobState::Queued || job_ == JobState::Installing) return Error::Busy;
+  if (trial_) return Error::OnTrial;
+  if (rebootPending_) return Error::RebootPending;
+  jobUrl_ = url;
+  jobImage_ = image;
+  jobError_ = Error::Ok;
+  job_ = JobState::Queued;
+  return Error::Ok;
+}
+
+void Engine::runJob() {
+  done_ = total_ = 0;  // aquí y no en queueInstall(): puede llegar de otra tarea mientras se escribe
+  job_ = JobState::Installing;
+  uint32_t before = results_;
+  Error e = installFrom(jobUrl_, jobImage_);
+  if (results_ == before) {  // falló antes de Installing: el aviso se da aquí
+    jobError_ = e;
+    job_ = JobState::Failed;
+    emit(Event::Failed, e);
+  } else if (e == Error::Ok) {
+    // Un momento antes de reiniciar, para que quien lo pidió alcance a preguntar cómo quedó.
+    holdFrom_ = p_.millis();
+    hold_ = 5000;
+  }
+}
+
+// Busca "SUREOTA1|producto|hardware|version|" aunque llegue partido entre dos bloques.
+void Engine::findIdentity(const uint8_t* data, size_t len) {
+  const size_t LONGEST = 100;
+  tail_.append((const char*)data, len);
+  size_t at = 0;
+  while ((at = tail_.find("SUREOTA1|", at)) != std::string::npos) {
+    if (tail_.size() - at < LONGEST && done_ < pkg_.size) break;  // puede faltar el resto
+    size_t from = at + 9;
+    std::string part[3];
+    bool whole = true;
+    for (std::string& s : part) {
+      size_t bar = tail_.find('|', from);
+      if (bar == std::string::npos || bar - from > 32) {
+        whole = false;
+        break;
+      }
+      s = tail_.substr(from, bar - from);
+      from = bar + 1;
+    }
+    if (whole && nameOk(part[0]) && nameOk(part[1]) && versionOk(part[2])) {
+      if (part[0] != product_ || part[1] != hardware_ || (!found_.empty() && found_ != part[2])) foreign_ = true;
+      else found_ = part[2];
+    }
+    at += 9;
+  }
+  // Se conserva lo que aún no se ha podido revisar.
+  size_t keep = at != std::string::npos ? tail_.size() - at : tail_.size() < 8 ? tail_.size() : 8;
+  tail_.erase(0, tail_.size() - keep);
+}
+
 void Engine::abortWrite() {
-  if (writing_) flash_.abort();
-  writing_ = false;
+  if (!writing_) return;
+  drop();
+  report(Error::Cancelled);
 }
 
 Error Engine::writeInner(const uint8_t* data, size_t len) {
@@ -363,6 +505,7 @@ Error Engine::writeInner(const uint8_t* data, size_t len) {
   if (!flash_.write(data, len)) return Error::Flash;
   sha_.add(data, len);
   done_ += (uint32_t)len;
+  if (upload_ && pkg_.image == Image::Firmware) findIdentity(data, len);
   feed();
   if (cfg_.onProgress) cfg_.onProgress(done_, pkg_.size);
   return Error::Ok;
@@ -370,20 +513,32 @@ Error Engine::writeInner(const uint8_t* data, size_t len) {
 
 Error Engine::write(const uint8_t* data, size_t len) {
   Error e = writeInner(data, len);
-  if (e != Error::Ok) abortWrite();
+  if (e != Error::Ok && writing_) {
+    drop();
+    report(e);
+  }
   return e;
 }
 
 Error Engine::endWrite() {
   if (!writing_) return Error::NotReady;
+  return report(endInner());
+}
+
+Error Engine::endInner() {
+  bool fs = pkg_.image == Image::Filesystem;
   Error e = Error::Ok;
   if (done_ != pkg_.size) e = Error::SizeMismatch;
-  else if (sha_.hex() != pkg_.sha256) e = Error::HashMismatch;
+  else if (upload_) {
+    pkg_.sha256 = sha_.hex();
+    pkg_.version = found_;  // los archivos no llevan identidad: versión vacía, no se sabe cuál es
+    if (!fs && (foreign_ || found_.empty())) e = Error::NoMatch;
+    else if (blocked(pkg_)) e = Error::Blocked;
+  } else if (sha_.hex() != pkg_.sha256) e = Error::HashMismatch;
   if (e != Error::Ok) {
-    abortWrite();
+    drop();
     return e;
   }
-  bool fs = pkg_.image == Image::Filesystem;
   State before = st_;
   if (!fs) {
     // Se anota ANTES de activarla: si se anotara después y se fuera la luz, una versión mala se reinstalaría sin fin.
@@ -394,7 +549,7 @@ Error Engine::endWrite() {
     // Sin regreso automático no hay reinstalación sin fin que evitar: ahí guardar es opcional.
     if (!p_.save(st_) && p_.canRollback()) {
       st_ = before;
-      abortWrite();
+      drop();
       return Error::Storage;
     }
   }
@@ -409,6 +564,7 @@ Error Engine::endWrite() {
   }
   selected_ = false;
   if (fs) {
+    // Los archivos quedan en uso sin reiniciar. Los anteriores ya no existen: no hay copia de respaldo.
     st_.fsVersion = pkg_.version;
     return p_.save(st_) ? Error::Ok : Error::Storage;
   }
@@ -425,15 +581,32 @@ Error Engine::installInner() {
   uint8_t failures = 0;
   uint32_t delay = cfg_.retryDelayMs;
   Error e = Error::Ok;
+  bool loose = pkg_.sha256.empty();  // sin manifiesto: el tamaño lo dice el servidor
+  bool begun = false;
 
   for (;;) {
+    // Si alguien llamó a abortWrite() no se vuelve a empezar.
+    if (begun && !writing_) {
+      e = Error::Cancelled;
+      break;
+    }
     e = openWithRules(pkg_.url, writing_ ? done_ : 0, o);
     if (e == Error::Ok) {
       uint32_t want = writing_ ? done_ : 0;
-      if (o.total && o.total != pkg_.size) e = Error::SizeMismatch;
-      else if (o.offset != 0 && o.offset != want) e = Error::Http;
+      if (loose && !begun) {
+        if (!o.total) e = Error::SizeMismatch;
+        else if (o.total > capacity(pkg_.image)) e = Error::NoSpace;
+        else pkg_.size = o.total;
+      } else if ((loose || o.total) && o.total != pkg_.size) {
+        // Sin huella, al reanudar solo el tamaño dice que sigue siendo el mismo archivo: tiene que repetirlo.
+        e = Error::SizeMismatch;
+      }
+      if (e == Error::Ok && o.offset != 0 && o.offset != want) e = Error::Http;
       // La flash se empieza a borrar hasta que el servidor ya respondió bien.
-      if (e == Error::Ok && !writing_) e = beginWrite();
+      if (e == Error::Ok && !writing_) {
+        e = beginWrite();
+        begun = e == Error::Ok;
+      }
       // Si el servidor ignoró el rango, lo que ya se tiene se lee y se descarta.
       uint32_t skip = want - o.offset;
       uint32_t last = p_.millis();
@@ -462,6 +635,10 @@ Error Engine::installInner() {
         }
       }
       src_.close();
+      if (begun && !writing_) {
+        e = Error::Cancelled;
+        break;
+      }
       if (e == Error::Ok) return endWrite();
     }
     // Solo se reintenta lo que puede arreglarse solo.
@@ -475,16 +652,13 @@ Error Engine::installInner() {
     }
     delay = delay >= 15000 ? 30000 : delay * 2;
   }
-  abortWrite();
-  return e;
+  drop();
+  return report(e);
 }
 
 Error Engine::install() {
-  if (writing_) return Error::Busy;
-  if (trial_) return Error::OnTrial;
-  if (rebootPending_) return Error::RebootPending;
-  if (!canInstall()) return Error::Busy;
-  return installInner();
+  Error e = available();
+  return e == Error::Ok ? installInner() : e;
 }
 
 // ---- Prueba de la versión nueva --------------------------------------------------------------------------------------
@@ -553,9 +727,14 @@ void Engine::handle() {
     emit(Event::Confirmed);
   }
   if (trial_) trialStep();
+  // Si canInstall dice que no, lo pedido espera. A prueba o con reinicio pendiente se intenta para avisar que no se puede.
+  if (job_ == JobState::Queued && !writing_ && (trial_ || rebootPending_ || canInstall())) {
+    runJob();
+    return;
+  }
   if (expired_ || writing_) return;
   if (rebootPending_) {
-    if (cfg_.autoReboot && canInstall()) p_.restart();
+    if (cfg_.autoReboot && p_.millis() - holdFrom_ >= hold_ && canInstall()) p_.restart();
     return;
   }
   if (cfg_.manifestUrl.empty()) return;
@@ -566,9 +745,10 @@ void Engine::handle() {
   if (e == Error::Ok) {
     emit(Event::Available);
     if (cfg_.autoInstall) {
+      uint32_t before = results_;
       e = install();
-      if (e == Error::Ok) emit(Event::Installed);
-      else if (e != Error::Busy) emit(Event::Failed, e);
+      // Si llegó a Installing, el resultado ya se avisó.
+      if (e != Error::Ok && e != Error::Busy && results_ == before) emit(Event::Failed, e);
     }
   } else if (e <= Error::RebootPending) {
     emit(Event::NoUpdate, e);

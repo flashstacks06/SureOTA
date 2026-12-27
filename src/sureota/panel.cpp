@@ -1,9 +1,13 @@
-#if defined(ARDUINO) && (defined(ESP32) || defined(ESP8266))
 #include "../SureOTAPanel.h"
+#if defined(ARDUINO) && (defined(ESP32) || defined(ESP8266) || defined(SUREOTA_PICO))
 
 #if defined(ESP8266)
 #include <ESP8266WiFi.h>
 #include <LittleFS.h>
+#define SUREOTA_WIFI 1
+#elif defined(SUREOTA_PICO)
+#include <LittleFS.h>
+#include <WiFi.h>
 #define SUREOTA_WIFI 1
 #else
 #include <Preferences.h>
@@ -24,7 +28,12 @@
 namespace sureota {
 
 uint32_t ArduinoLink::millis() { return ::millis(); }
+#if defined(SUREOTA_PICO)
+uint32_t ArduinoLink::freeHeap() { return rp2040.getFreeHeap(); }
+uint32_t ArduinoLink::random() { return rp2040.hwrand32(); }
+#else
 uint32_t ArduinoLink::freeHeap() { return ESP.getFreeHeap(); }
+#endif
 
 int ArduinoLink::rssi() {
 #ifdef SUREOTA_WIFI
@@ -38,9 +47,11 @@ int ArduinoLink::post(const std::string& url, const std::string& body, const std
   return http.post(url, body, {{"Authorization", "Bearer " + secret}, {"X-SureOTA-Code", code}});
 }
 
-#if defined(ESP8266)
+#if defined(ESP8266) || defined(SUREOTA_PICO)
 static const char SECRET_FILE[] = "/sureota-panel.txt";
+#if defined(ESP8266)
 uint32_t ArduinoLink::random() { return ESP.random(); }
+#endif
 bool ArduinoLink::loadSecret(std::string& s) {
   LittleFS.setConfig(LittleFSConfig(false));  // nunca formatea
   if (!LittleFS.begin()) return false;

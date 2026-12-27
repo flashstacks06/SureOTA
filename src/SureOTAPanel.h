@@ -3,13 +3,13 @@
 #include "SureOTA.h"
 #include "sureota/reporter.h"
 
-#if defined(ARDUINO) && (defined(ESP32) || defined(ESP8266))
+#if defined(ARDUINO) && (defined(ESP32) || defined(ESP8266) || defined(SUREOTA_PICO))
 
 struct SureOTAPanelConfig : sureota::ReportConfig {
   const char* caCert = nullptr;
   bool allowInsecure = false;
   uint32_t httpTimeoutMs = 8000;  // el aviso detiene loop() mientras se manda
-  int tlsRxBuffer = 16384;        // solo ESP8266
+  int tlsRxBuffer = 16384;        // solo ESP8266 y Pico
 };
 
 namespace sureota {

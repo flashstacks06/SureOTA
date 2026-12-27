@@ -2,7 +2,4 @@
 #pragma once
 #include "sureota/engine.h"
 #include "sureota/util.h"
-
-#if defined(ARDUINO) && (defined(ESP32) || defined(ESP8266))
-#include "sureota/arduino.h"
-#endif
+#include "sureota/arduino.h"  // solo declara algo en las placas compatibles

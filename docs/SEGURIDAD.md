@@ -25,3 +25,7 @@ No abras un *issue* público con los detalles. Usa **Security → Report a vulne
 Sin firma, quien controle el servidor, o la red si usas `http://`, **puede instalar cualquier firmware** en tus equipos. El SHA-256 solo detecta descargas dañadas. Sirve para aprender y probar en tu red; si lo usas fuera de ella, usa HTTPS con `caCert`.
 
 Para pasar a firmado: crea una llave, ponla en `c.keys`, quita `allowUnsigned` y publica esa versión con `sign --key`. Los equipos sin llaves la instalan y desde ahí exigen firma. El ESP8266 no puede regresar, así que pruébalo primero en una placa.
+
+## Portal en el equipo
+
+`SureOTAPortal` usa HTTP: en una red ajena pueden ver la contraseña. Sin firma, quien la tenga puede instalar cualquier firmware; con llaves, la firma se exige igual. Instalar desde una dirección, escribir archivos y entrar sin contraseña vienen apagados.

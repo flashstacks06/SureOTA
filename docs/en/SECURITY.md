@@ -25,3 +25,7 @@ Do not open a public issue with the details. Use **Security → Report a vulnera
 Without signatures, whoever controls the server, or the network if you use `http://`, **can install any firmware** on your devices. The SHA-256 then only detects corrupted downloads. Use it for learning and testing on your own network; if you must use it elsewhere, use HTTPS with `caCert`.
 
 To move to signatures: create a key, put it in `c.keys`, remove `allowUnsigned` and publish that version with `sign --key`. Devices without keys install it, and from then on require a signature. ESP8266 cannot roll back, so try it on one board first.
+
+## Portal on the device
+
+`SureOTAPortal` uses HTTP: on someone else's network the password can be seen. Without signatures, whoever has it can install any firmware; with keys, the signature is still required. Installing from an address, writing files and access without a password are off by default.

@@ -9,7 +9,7 @@ Print the error with `sureota::errorText(e)`.
 | `bad_config` | Wrong identity, key or address | Use `SUREOTA_ID`, a version with three numbers and a key from `create-key` |
 | `not_ready` | `begin()` is missing or no package is chosen | Call `check()` or `offer()` first |
 | `insecure_connection` | `http://` address or missing `caCert` | Use HTTPS and `caCert`. For testing only, `allowInsecure` |
-| `clock_not_set` | ESP8266 without the time | `configTime(0, 0, "pool.ntp.org")` |
+| `clock_not_set` | ESP8266 or Pico without the time | `configTime(0, 0, "pool.ntp.org")` |
 | `connection` | It did not connect, it dropped, or the certificate does not match | Try `curl --cacert root.pem ...` |
 | `http` | The server answered with an error | Look at `httpStatus()`. If it is 200, check that it does not use `chunked` |
 | `timeout` | Data stopped arriving | Slow network: raise `stallTimeoutMs` |

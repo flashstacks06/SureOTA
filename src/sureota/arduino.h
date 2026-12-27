@@ -1,9 +1,22 @@
-// ESP32 (todas sus variantes) y ESP8266 con Arduino.
+// ESP32 (todas sus variantes), ESP8266 y Raspberry Pi Pico W / Pico 2 W con Arduino.
 #pragma once
-#if defined(ARDUINO) && (defined(ESP32) || defined(ESP8266))
+// El núcleo de earlephilhower (RP2040 y RP2350). El oficial de Arduino (Mbed) define la misma arquitectura y no sirve.
+#if defined(ARDUINO_ARCH_RP2040) && !defined(ARDUINO_ARCH_MBED)
+#define SUREOTA_PICO 1
+#endif
+// Los dos usan BearSSL y las mismas clases para TLS.
+#if defined(ESP8266) || defined(SUREOTA_PICO)
+#define SUREOTA_BEARSSL 1
+#endif
+
+#if defined(ARDUINO) && (defined(ESP32) || defined(ESP8266) || defined(SUREOTA_PICO))
 #include <Arduino.h>
 #if defined(ESP8266)
 #include <ESP8266HTTPClient.h>
+#include <WiFiClientSecure.h>
+#elif defined(SUREOTA_PICO)
+#include <HTTPClient.h>
+#include <LittleFS.h>
 #include <WiFiClientSecure.h>
 #else
 #include <HTTPClient.h>
@@ -39,7 +52,15 @@ class ArduinoFlash : public Flash {
   bool finish() override;
   void abort() override;
 
-#if defined(ESP8266)
+#if defined(SUREOTA_PICO)
+ private:
+  // La imagen se escribe en LittleFS; el arranque la copia encima de la actual al reiniciar.
+  File file_;
+  uint32_t size_ = 0, done_ = 0;
+  uint8_t head_[512] = {};  // lo que se revisa antes de dejarla lista: el principio,
+  uint8_t mark_[24] = {};   // y la marca del chip y dónde está LittleFS (desde 0x2fe0)
+  bool fits() const;
+#elif defined(ESP8266)
  private:
   // El último byte se guarda hasta finish(): Update.end() activaría una imagen completa aunque la quisiéramos cancelar.
   uint32_t left_ = 0;
@@ -65,7 +86,7 @@ class HttpSource : public Source {
 
  private:
   Error connect(const std::string& url);
-#if defined(ESP8266)
+#if defined(SUREOTA_BEARSSL)
   std::unique_ptr<BearSSL::X509List> ca_;
 #endif
   std::unique_ptr<NetClient> client_;
@@ -94,7 +115,7 @@ struct SureOTAConfig : sureota::Config {
   const char* caCert = nullptr;
   bool allowInsecure = false;
   uint32_t httpTimeoutMs = 15000;
-  int tlsRxBuffer = 16384;  // solo ESP8266: se puede bajar si tu servidor admite fragmentos TLS chicos (MFLN)
+  int tlsRxBuffer = 16384;  // solo ESP8266 y Pico: se puede bajar si tu servidor admite fragmentos TLS chicos (MFLN)
   std::vector<std::pair<std::string, std::string>> headers;
 };
 

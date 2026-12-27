@@ -33,13 +33,16 @@ Las direcciones de `caCert` y de las llaves deben seguir existiendo mientras use
 | `offer(texto, largo, direccion)` | Igual, con un manifiesto que llegó por otro medio. La dirección es opcional: sirve de base para las relativas |
 | `install()` | Descarga e instala el paquete elegido |
 | `beginWrite()`, `write()`, `endWrite()`, `abortWrite()` | Instala con bytes que llegan por otro medio, en orden |
+| `beginUpload(tamaño, imagen)` | Como `beginWrite()`, sin manifiesto. Solo con `allowUnsigned`; rechaza el firmware de otro producto o placa |
+| `installFrom(url, imagen)` | Descarga e instala una dirección suelta, con las mismas reglas |
+| `queueInstall(url, imagen)`, `jobState()`, `jobError()` | Lo mismo en el siguiente `handle()`, y cómo va |
 | `confirm()` | «Esta versión funciona» |
 | `revert()` | Regresa a la anterior y reinicia. Solo mientras está a prueba |
 | `reboot()` | Reinicia, para arrancar lo recién instalado |
 | `forgetFailures()` | Vuelve a permitir una versión bloqueada |
 | `package()`, `hasPackage()` | El paquete elegido: `version`, `notes`, `size`, `image`… |
 | `onTrial()`, `rebootPending()`, `writing()`, `canRollback()` | Estado actual |
-| `written()`, `httpStatus()` | Bytes escritos y último código HTTP |
+| `written()`, `total()`, `capacity()`, `httpStatus()` | Bytes escritos, tamaño, espacio disponible y último código HTTP |
 | `version()`, `product()`, `hardware()`, `deviceId()` | Datos de este equipo |
 
 Con `beginWrite()`/`endWrite()`, el reinicio lo hace `handle()` si `autoReboot` está activo.
@@ -54,11 +57,11 @@ Con `beginWrite()`/`endWrite()`, el reinicio lo hace `handle()` si `autoReboot` 
 | `NoUpdate` | Se revisó y no toca instalar; el error dice por qué |
 | `Installing` | Va a empezar a escribir la flash |
 | `Installed` | Escrita y comprobada |
-| `Failed` | No se pudo revisar o instalar |
+| `Failed` | No se pudo revisar o instalar, o se canceló |
 | `Confirmed` | La versión nueva pasó la prueba. En ESP8266, solo avisa que arrancó |
 | `Reverted` | La versión nueva falló y se regresó a la anterior |
 
-`Available`, `NoUpdate`, `Installed` y `Failed` solo se avisan desde `handle()`. Si llamas tú a `check()` o `install()`, usa lo que devuelven.
+Cada `Installing` termina en un solo `Installed` o `Failed`, venga de donde venga. `Available` y `NoUpdate` solo se avisan desde `handle()`. Si llamas tú a `check()` o `install()` y fallan antes de `Installing`, solo lo dice lo que devuelven.
 
 Los errores y su solución están en [Problemas comunes](PROBLEMAS.md).
 

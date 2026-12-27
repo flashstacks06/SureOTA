@@ -6,6 +6,7 @@
 #include <sstream>
 
 #include "../src/sureota/engine.h"
+#include "../src/sureota/portal_page.h"
 #include "../src/sureota/reporter.h"
 #include "../src/sureota/util.h"
 
@@ -28,9 +29,10 @@ struct FakeFlash : Flash {
   size_t cap = 1 << 20;
   std::string data;
   int begins = 0, activated = 0, aborted = 0;
-  bool failFinish = false, failWrite = false;
+  bool failFinish = false, failWrite = false, failBegin = false;
+  Image image = Image::Firmware;
   size_t capacity(Image) override { return cap; }
-  bool begin(Image, size_t) override { begins++; data.clear(); return true; }
+  bool begin(Image i, size_t) override { begins++; image = i; data.clear(); return !failBegin; }
   bool write(const uint8_t* d, size_t n) override { if (failWrite) return false; data.append((const char*)d, n); return true; }
   bool finish() override { if (failFinish) return false; activated++; return true; }
   void abort() override { aborted++; }
@@ -100,18 +102,26 @@ struct Rig {
   Engine e{p, f, s};
   Config c;
   std::vector<Event> events;
+  std::vector<Error> errors;  // el de cada aviso
   Rig() {
     c.identity = SUREOTA_ID("prod", "hw1", "1.0.0");
     c.keys = {k1.c_str()};
     c.manifestUrl = URL;
     c.jitterPercent = 0;
-    c.onEvent = [this](Event ev, Error) { events.push_back(ev); };
+    c.onEvent = [this](Event ev, Error err) { events.push_back(ev); errors.push_back(err); };
     s.files[URL] = good;
     s.files[binUrl] = bin;
   }
   Error begin() { return e.begin(c); }
   void run(uint32_t ms, uint32_t step = 1000) { for (uint32_t t = 0; t < ms; t += step) { p.now += step; e.handle(); } }
-  bool saw(Event x) { for (Event v : events) if (v == x) return true; return false; }
+  bool saw(Event x) { return count(x) > 0; }
+  int count(Event x) { int n = 0; for (Event v : events) n += v == x; return n; }
+  // Un Installing y exactamente un resultado: Installed (Ok) o Failed con ese error.
+  bool attempt(Error e) {
+    bool ok = e == Error::Ok;
+    return count(Event::Installing) == 1 && count(Event::Installed) == ok && count(Event::Failed) == !ok && errors.back() == e;
+  }
+  bool silent() { return !saw(Event::Installing) && !saw(Event::Installed) && !saw(Event::Failed); }
 };
 
 static void testUtil() {
@@ -207,6 +217,32 @@ static void testUnsigned() {
   { Rig r; unsignedRig(r, "nulo_en_version"); SAME(r.e.check(), Error::BadManifest); }
   // Paso a firmado: el equipo sin llaves acepta una versión firmada.
   { Rig r; unsignedRig(r, "bueno"); SAME(r.e.check(), Error::Ok); }
+}
+
+static void testUpload() {
+  auto send = [](Rig& r, const std::string& b, size_t step) {
+    Error e = r.e.beginUpload((uint32_t)b.size());
+    for (size_t i = 0; e == Error::Ok && i < b.size(); i += step)
+      e = r.e.write((const uint8_t*)b.data() + i, std::min(step, b.size() - i));
+    return e == Error::Ok ? r.e.endWrite() : e;
+  };
+  auto open = [](Rig& r) { r.c.keys.clear(); r.c.allowUnsigned = true; SAME(r.begin(), Error::Ok); };
+  for (size_t step : {(size_t)1, (size_t)7, (size_t)1460, bin.size()}) {
+    Rig r; open(r);
+    SAME(send(r, bin, step), Error::Ok);
+    CHECK(r.e.rebootPending() && r.f.activated == 1 && r.f.data == bin && r.e.failedVersion() == "1.1.0");
+  }
+  // La identidad al final del archivo también se encuentra.
+  { Rig r; open(r); SAME(send(r, std::string(3000, 'x') + "SUREOTA1|prod|hw1|2.0.0|", 1000), Error::Ok); }
+  for (const std::string& bad : {std::string(3000, 'x'), "SUREOTA1|otro|hw1|2.0.0|" + std::string(500, 'x'),
+                                 "SUREOTA1|prod|hw2|2.0.0|" + std::string(500, 'x'), bin + "SUREOTA1|prod|hw1|9.0.0|"}) {
+    Rig r; open(r);
+    SAME(send(r, bad, 512), Error::NoMatch);
+    CHECK(!r.f.activated && r.f.aborted && !r.e.writing() && !r.e.rebootPending());
+    SAME(r.e.beginWrite(), Error::NotReady);
+  }
+  { Rig r; SAME(r.begin(), Error::Ok); SAME(r.e.beginUpload(100), Error::BadConfig); CHECK(!r.f.begins); }  // con llaves no
+  { Rig r; open(r); SAME(r.e.beginUpload(0), Error::SizeMismatch); SAME(r.e.beginUpload((1 << 20) + 1), Error::NoSpace); CHECK(!r.f.begins); }
 }
 
 static void testRecovery() {
@@ -454,6 +490,153 @@ static void testFilesystemAndSchedule() {
   { int in = 0; std::string h(64, 'a'); for (int i = 0; i < 2000; i++) in += rolloutBucket("equipo" + std::to_string(i), h) < 25; CHECK(in > 420 && in < 580); }
 }
 
+static Error feedAll(Engine& e, const std::string& d) {
+  Error r = Error::Ok;
+  for (size_t i = 0; i < d.size() && r == Error::Ok; i += 700) r = e.write((const uint8_t*)d.data() + i, std::min<size_t>(700, d.size() - i));
+  return r;
+}
+
+static void unsignedSetup(Rig& r) {
+  r.c.keys.clear();
+  r.c.allowUnsigned = true;
+  r.c.manifestUrl.clear();
+}
+
+static void testEvents() {
+  auto push = [](Rig& r) { r.begin(); SAME(r.e.offer(good.data(), good.size(), URL), Error::Ok); return r.e.beginWrite(); };
+  { Rig r; SAME(push(r), Error::Ok); feedAll(r.e, bin); SAME(r.e.endWrite(), Error::Ok); CHECK(r.attempt(Error::Ok));
+    SAME(r.e.endWrite(), Error::NotReady); r.e.abortWrite(); r.e.handle(); CHECK(r.attempt(Error::Ok)); }
+  { Rig r; push(r); SAME(feedAll(r.e, bin + "x"), Error::SizeMismatch); r.e.endWrite(); r.e.abortWrite(); CHECK(r.attempt(Error::SizeMismatch)); }
+  { Rig r; push(r); SAME(r.e.endWrite(), Error::SizeMismatch); CHECK(r.attempt(Error::SizeMismatch)); }
+  { Rig r; push(r); std::string x = bin; x[0] ^= 1; feedAll(r.e, x); SAME(r.e.endWrite(), Error::HashMismatch); CHECK(r.attempt(Error::HashMismatch)); }
+  { Rig r; r.f.failWrite = true; push(r); SAME(feedAll(r.e, bin), Error::Flash); CHECK(r.attempt(Error::Flash)); }
+  { Rig r; r.f.failBegin = true; SAME(push(r), Error::Flash); CHECK(r.attempt(Error::Flash) && !r.e.writing()); }
+  { Rig r; r.f.failFinish = true; push(r); feedAll(r.e, bin); SAME(r.e.endWrite(), Error::Activate); CHECK(r.attempt(Error::Activate)); }
+  { Rig r; r.p.failSave = true; push(r); feedAll(r.e, bin); SAME(r.e.endWrite(), Error::Storage); CHECK(r.attempt(Error::Storage)); }
+  { Rig r; push(r); feedAll(r.e, bin.substr(0, 50)); r.e.abortWrite(); r.e.abortWrite(); CHECK(r.attempt(Error::Cancelled)); }
+  { Rig r; r.begin(); r.e.abortWrite(); CHECK(r.silent()); }
+  // install() llamado por el usuario
+  { Rig r; r.begin(); r.e.check(); SAME(r.e.install(), Error::Ok); CHECK(r.attempt(Error::Ok)); }
+  { Rig r; std::string x = bin; x[9000] ^= 1; r.s.files[binUrl] = x; r.begin(); r.e.check(); SAME(r.e.install(), Error::HashMismatch); CHECK(r.attempt(Error::HashMismatch)); }
+  { Rig r; r.s.files.erase(binUrl); r.begin(); r.e.check(); SAME(r.e.install(), Error::Http); CHECK(r.silent()); }
+  // Instalación automática: no se duplica, y lo que falla antes de Installing también se avisa.
+  { Rig r; r.begin(); r.run(30000); CHECK(r.attempt(Error::Ok)); }
+  { Rig r; std::string x = bin; x[9000] ^= 1; r.s.files[binUrl] = x; r.begin(); r.run(30000); CHECK(r.attempt(Error::HashMismatch)); }
+  { Rig r; r.s.files.erase(binUrl); r.begin(); r.run(30000); CHECK(!r.saw(Event::Installing) && r.count(Event::Failed) == 1 && r.errors.back() == Error::Http); }
+  // abortWrite() desde un aviso en plena descarga: no se vuelve a empezar, haya o no un corte después.
+  for (int cut : {0, 1}) {
+    Rig r;
+    if (cut) r.s.cuts = {5000};
+    r.c.onProgress = [&](uint32_t d, uint32_t) { if (d > 3000) r.e.abortWrite(); };
+    r.begin();
+    r.e.check();
+    SAME(r.e.install(), Error::Cancelled);
+    CHECK(r.attempt(Error::Cancelled) && r.f.begins == 1 && !r.f.activated);
+  }
+  { Rig r; r.c.onProgress = [&](uint32_t d, uint32_t total) { if (d == total) r.e.abortWrite(); }; r.begin(); r.e.check();
+    SAME(r.e.install(), Error::Cancelled); CHECK(r.attempt(Error::Cancelled) && !r.f.activated); }
+}
+
+static void testFilesystemUpload() {
+  const std::string fs(5000, 'f');
+  auto open = [](Rig& r) { unsignedSetup(r); r.c.allowFilesystem = true; r.p.saved = "|0|0||2.0.0"; SAME(r.begin(), Error::Ok); };
+  { Rig r; unsignedSetup(r); r.begin(); SAME(r.e.beginUpload(100, Image::Filesystem), Error::BadConfig); CHECK(!r.f.begins && r.silent()); }
+  { Rig r; r.c.allowFilesystem = true; r.begin(); SAME(r.e.beginUpload(100, Image::Filesystem), Error::BadConfig); CHECK(!r.f.begins); }
+  { Rig r; open(r); SAME(r.e.beginUpload((uint32_t)fs.size(), Image::Filesystem), Error::Ok); SAME(feedAll(r.e, fs), Error::Ok); SAME(r.e.endWrite(), Error::Ok);
+    CHECK(r.f.image == Image::Filesystem && r.f.data == fs && r.f.activated == 1 && !r.e.rebootPending() && r.p.saved == "|0|0||" && r.attempt(Error::Ok)); }
+  // Cortada: los archivos ya se borraron, así que no queda anotada la versión anterior.
+  { Rig r; open(r); r.e.beginUpload(100, Image::Filesystem); r.e.abortWrite(); CHECK(r.p.saved == "|0|0||" && r.attempt(Error::Cancelled)); }
+  { Rig r; open(r); r.p.failSave = true; SAME(r.e.beginUpload(100, Image::Filesystem), Error::Storage); CHECK(!r.f.begins && r.p.saved == "|0|0||2.0.0" && r.silent()); }
+  { Rig r; open(r); SAME(r.e.beginUpload((1 << 20) + 1, Image::Filesystem), Error::NoSpace); CHECK(!r.f.begins); }
+}
+
+static void testInstallFrom() {
+  const std::string url = "http://otro.test/x.bin";
+  auto open = [&](Rig& r) { unsignedSetup(r); r.s.files[url] = bin; SAME(r.begin(), Error::Ok); };
+  { Rig r; r.s.files[url] = bin; r.c.allowFilesystem = true; r.begin(); SAME(r.e.installFrom(url), Error::BadConfig); SAME(r.e.queueInstall(url), Error::BadConfig);
+    CHECK(!r.f.begins && r.s.asked.empty() && r.e.jobState() == JobState::Idle); }
+  { Rig r; open(r); for (const char* bad : {"", "x.bin", "ftp://a/x.bin", "http://a b/x.bin", "http://a/x\r\n.bin"}) { SAME(r.e.installFrom(bad), Error::BadConfig); SAME(r.e.queueInstall(bad), Error::BadConfig); }
+    CHECK(r.s.asked.empty()); }
+  { Rig r; open(r); SAME(r.e.installFrom(url), Error::Ok);
+    CHECK(r.f.data == bin && r.f.activated == 1 && r.e.rebootPending() && r.e.failedVersion() == "1.1.0" && r.attempt(Error::Ok) && !r.e.hasPackage());
+    SAME(r.e.installFrom(url), Error::RebootPending); }
+  { Rig r; open(r); r.s.cuts = {5000, 7000}; SAME(r.e.installFrom(url), Error::Ok); CHECK(r.f.data == bin && r.f.begins == 1 && r.attempt(Error::Ok));
+    CHECK((r.s.asked == std::vector<uint32_t>{0, 5000, 12000})); }
+  { Rig r; open(r); r.s.cuts = {5000}; r.s.ranges = false; SAME(r.e.installFrom(url), Error::Ok); CHECK(r.f.data == bin && r.f.begins == 1); }
+  { Rig r; open(r); r.s.sayTotal = false; SAME(r.e.installFrom(url), Error::SizeMismatch); CHECK(!r.f.begins && r.silent()); }
+  // El archivo cambia, o el servidor deja de decir el tamaño, entre un intento y otro.
+  for (bool changed : {true, false}) {
+    Rig r;
+    r.c.onProgress = [&](uint32_t, uint32_t) { if (changed) r.s.files[url] = bin + "x"; else r.s.sayTotal = false; };
+    r.s.cuts = {5000};
+    open(r);
+    SAME(r.e.installFrom(url), Error::SizeMismatch);
+    CHECK(r.attempt(Error::SizeMismatch) && !r.f.activated && r.f.aborted && !r.e.writing());
+  }
+  for (const char* other : {"SUREOTA1|otro|hw1|2.0.0|", "SUREOTA1|prod|hw2|2.0.0|", "sin identidad"}) {
+    Rig r; open(r); r.s.files[url] = other + std::string(3000, 'x'); SAME(r.e.installFrom(url), Error::NoMatch);
+    CHECK(r.attempt(Error::NoMatch) && !r.f.activated && !r.e.rebootPending()); SAME(r.e.install(), Error::NotReady); }
+  { Rig r; open(r); r.f.cap = 100; SAME(r.e.installFrom(url), Error::NoSpace); CHECK(!r.f.begins && r.silent()); }
+  { Rig r; open(r); r.s.files.erase(url); SAME(r.e.installFrom(url), Error::Http); CHECK(r.e.httpStatus() == 404 && !r.f.begins && r.silent()); }
+  { Rig r; open(r); SAME(r.e.installFrom(url, Image::Filesystem), Error::BadConfig); }
+  { Rig r; r.c.allowFilesystem = true; open(r); r.s.files[url] = std::string(4000, 'f'); SAME(r.e.installFrom(url, Image::Filesystem), Error::Ok);
+    CHECK(r.f.image == Image::Filesystem && r.f.activated == 1 && !r.e.rebootPending() && r.attempt(Error::Ok)); }
+}
+
+static void testQueue() {
+  const std::string url = "http://otro.test/x.bin";
+  auto open = [&](Rig& r) { unsignedSetup(r); r.s.files[url] = bin; SAME(r.begin(), Error::Ok); };
+  {
+    Rig r; open(r);
+    SAME(r.e.queueInstall(url), Error::Ok);
+    CHECK(r.e.jobState() == JobState::Queued && r.s.asked.empty() && !r.f.begins && r.silent() && !r.e.total());
+    SAME(r.e.queueInstall(url), Error::Busy);
+    SAME(r.e.beginUpload(100), Error::Busy);
+    r.e.handle();
+    CHECK(r.e.jobState() == JobState::Done && r.e.jobError() == Error::Ok && r.attempt(Error::Ok));
+    CHECK(r.e.written() == bin.size() && r.e.total() == bin.size());
+    r.run(4000);
+    CHECK(!r.p.restarts);  // deja tiempo para preguntar cómo quedó
+    r.run(2000);
+    CHECK(r.p.restarts && r.attempt(Error::Ok));
+    SAME(r.e.queueInstall(url), Error::RebootPending);
+  }
+  { Rig r; open(r); r.s.files.erase(url); SAME(r.e.queueInstall(url), Error::Ok); r.run(5000);
+    CHECK(r.e.jobState() == JobState::Failed && r.e.jobError() == Error::Http && !r.saw(Event::Installing) && r.count(Event::Failed) == 1); }
+  { Rig r; open(r); r.s.files[url] = std::string(3000, 'x'); r.e.queueInstall(url); r.run(5000);
+    CHECK(r.e.jobState() == JobState::Failed && r.e.jobError() == Error::NoMatch && r.attempt(Error::NoMatch));
+    SAME(r.e.queueInstall(url), Error::Ok); }  // tras fallar se puede pedir otra
+  // El avance del intento anterior no se muestra como del nuevo.
+  { Rig r; open(r); r.s.files[url] = std::string(3000, 'x'); r.e.queueInstall(url); r.run(5000); CHECK(r.e.written() == 3000);
+    r.e.queueInstall(url); CHECK(portalStatus(r.e) == "{\"state\":\"queued\",\"error\":\"ok\",\"written\":0,\"total\":0}"); }
+  { Rig r; open(r); SAME(r.e.beginUpload(100), Error::Ok); SAME(r.e.queueInstall(url), Error::Busy); r.e.abortWrite(); SAME(r.e.queueInstall(url), Error::Ok); }
+  { Rig r; r.p.pending = true; open(r); SAME(r.e.queueInstall(url), Error::OnTrial); CHECK(r.e.jobState() == JobState::Idle); }
+  // Mientras canInstall diga que no, espera.
+  { Rig r; bool busy = true; r.c.canInstall = [&] { return !busy; }; open(r); SAME(r.e.queueInstall(url), Error::Ok); r.run(60000);
+    CHECK(r.e.jobState() == JobState::Queued && r.silent() && r.s.asked.empty()); busy = false; r.e.handle(); CHECK(r.e.jobState() == JobState::Done); }
+  { Rig r; bool seen = false; r.c.onProgress = [&](uint32_t d, uint32_t) { seen = r.e.jobState() == JobState::Installing && r.e.queueInstall(url) == Error::Busy && d == r.e.written(); };
+    open(r); r.e.queueInstall(url); r.e.handle(); CHECK(seen && r.e.jobState() == JobState::Done); }
+  { Rig r; open(r); r.e.queueInstall(url); SAME(r.begin(), Error::Ok); r.run(5000); CHECK(r.e.jobState() == JobState::Idle && r.s.asked.empty()); }
+}
+
+// Los JSON que pide la página.
+static void testPortal() {
+  Rig r;
+  unsignedSetup(r);
+  r.begin();
+  PortalOptions o;
+  o.title = "a\"b\\c</script>\n";
+  std::string j = portalInfo(r.e, o);
+  CHECK(j.find("\"title\":\"a\\\"b\\\\c</script>\\n\"") != std::string::npos);
+  CHECK(j.find("\"url\":false") != std::string::npos && j.find("\"filesystem\":false") != std::string::npos);
+  o.urlMode = o.filesystem = true;
+  j = portalInfo(r.e, o);
+  CHECK(j.find("\"url\":true") != std::string::npos && j.find("\"filesystem\":false") != std::string::npos);  // falta allowFilesystem
+  CHECK(portalStatus(r.e) == "{\"state\":\"idle\",\"error\":\"ok\",\"written\":0,\"total\":0}");
+  Image image;
+  CHECK(portalTarget("", image) && image == Image::Firmware && portalTarget("filesystem", image) && image == Image::Filesystem && !portalTarget("fs", image));
+}
+
 struct FakeLink : Link {
   FakePlatform& p;
   std::string stored;
@@ -498,7 +681,7 @@ int main(int argc, char** argv) {
   k1 = slurp("uno.pub.pem"); k2 = slurp("dos.pub.pem"); k3 = slurp("tres.pub.pem");
   good = slurp("caso_bueno.json"); bin = slurp("nuevo.bin");
   binUrl = "https://x.test/ota/prod-hw1-stable-firmware-1.1.0.bin";
-  testUtil(); testConfig(); testUnsigned(); testRecovery(); testDeadline(); testCases(); testDownload(); testPush(); testTrial(); testFilesystemAndSchedule(); testReporter();
+  testUtil(); testConfig(); testUnsigned(); testUpload(); testRecovery(); testDeadline(); testCases(); testDownload(); testPush(); testTrial(); testFilesystemAndSchedule(); testEvents(); testFilesystemUpload(); testInstallFrom(); testQueue(); testPortal(); testReporter();
   printf("%d comprobaciones, %d fallas\n", checks, fails);
   return fails ? 1 : 0;
 }

@@ -2,7 +2,7 @@
 
 ![La versión nueva se confirma si funciona 30 segundos seguidos; si falla, regresa a la anterior y a la tercera falla se bloquea](img/prueba.svg)
 
-Solo en ESP32. En ESP8266 `canRollback()` devuelve `false` y la versión nueva queda instalada desde el primer arranque.
+Solo en ESP32. En ESP8266 y Pico `canRollback()` devuelve `false` y la versión nueva queda instalada desde el primer arranque.
 
 ## Cómo decide si la versión nueva funciona (ESP32)
 
