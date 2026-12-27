@@ -63,7 +63,7 @@ Without `manifestUrl`, define `healthy()` or call `confirm()`: otherwise the new
 
 ## Local portal
 
-[`PortalLocal`](../../examples/PortalLocal/PortalLocal.ino) serves a page on the device itself for uploading the two files. The signature is required all the same.
+[`LocalPortal`](../../examples/LocalPortal/LocalPortal.ino) serves a page on the device itself for uploading the two files. The signature is required all the same.
 
 | Properly signed | Altered or signed with another key |
 |---|---|

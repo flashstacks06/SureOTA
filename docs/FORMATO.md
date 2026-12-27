@@ -29,4 +29,4 @@
 - `rollout`: de 0 a 100; si falta, 100. A cada equipo le toca el número `SHA-256(sha256 + "|" + deviceId)`, primeros 4 bytes, módulo 100; instala si es menor que `rollout`.
 - `url` y `rollout` **no están firmados**, para poder cambiarlos sin la llave.
 - El equipo ignora los paquetes que no entiende o no están bien firmados, y elige la versión más alta que le corresponda. El firmware va antes que los archivos.
-- Se leen hasta 4 firmas por paquete.
+- Se leen hasta 4 firmas por paquete. Las versiones sin firma llevan la lista vacía y solo se aceptan con `allowUnsigned`.

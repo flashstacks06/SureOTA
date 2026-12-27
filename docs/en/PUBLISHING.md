@@ -46,7 +46,7 @@ SureOTA Pro is a separate server, with user and password, that stores the versio
 python3 tools/sureota.py upload --panel https://panel.example.com
 ```
 
-It asks for a terminal access token, created in the panel's account section. After that, the percentage is changed in the panel, not in your folder. On the board, use the `ConPanel` example.
+It asks for a terminal access token, created in the panel's account section. After that, the percentage is changed in the panel, not in your folder. On the board, use the `WithPanel` example.
 
 ## Little by little
 

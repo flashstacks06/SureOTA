@@ -18,6 +18,14 @@ If it does not manage this within `trialMs` (10 min), it goes back. It also goes
 - If `loop()` hangs, a separate timer restarts the device at twice `trialMs`. That last resort does not wait for `canInstall`.
 - While on trial it accepts no other update: it would overwrite the backup.
 
+## Deadline, storage and retries
+
+With rollback and automatic confirmation enabled, `stableMs` must be less than `trialMs` or `begin()` returns `BadConfig`. Allow time for the first check and connection. Once the deadline is reached, `confirm()` returns `Timeout` even if `canInstall()` delays the restart. Keep calling `handle()` so rollback can proceed.
+
+If `begin()` returns `Storage`, the engine suspends checks and installations and will not confirm an image on trial. Keep calling `handle()` to supervise the trial. Restore storage before initializing again. During a write, a trial or a pending restart, `begin()` returns `Busy`, `OnTrial` or `RebootPending`, respectively, and preserves the configuration.
+
+When activation fails on the last allowed attempt, the engine clears the selection. Another `install()` returns `NotReady`. Check again to see the block or find a newer version. If `forgetFailures()` returns `Storage`, the block remains in effect.
+
 ## What you see on the device
 
 [Emulator](../../test/qemu/probar.py) output, translated, when power is lost before the new version is confirmed:

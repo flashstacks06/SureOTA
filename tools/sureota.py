@@ -3,8 +3,11 @@
 
   sureota.py new NAME [--board esp32dev]    complete PlatformIO project, ready to flash (start here)
   sureota.py new NAME --arduino             the same, as an Arduino IDE sketch
+  sureota.py new NAME --unsigned            without signing keys (see docs/en/SECURITY.md)
+  sureota.py send                           inside the project: compile, publish and serve, in one step
   sureota.py create-key NAME [--out src/ota_key.h]
   sureota.py sign FIRMWARE.bin --key NAME [--rollout 100] [--channel stable] [--dir publish] ...
+  sureota.py sign FIRMWARE.bin --unsigned   publish without a signature (only for devices with allowUnsigned)
   sureota.py sign FILES.bin --key NAME --fs --product P --hardware H --version 1.2.3
   sureota.py rollout 1.2.3 25           change the percentage of devices that get it (does not need the key)
   sureota.py withdraw 1.2.3             stop offering a version
@@ -95,7 +98,9 @@ def crear_llave(a):
     if salida and salida.exists():
         error(f"{salida} already exists. Changing the key of devices already in the field would leave them without updates "
               "(see \"Rotate keys\" in docs/en/RECIPES.md).")
-    generar_llave(a.nombre)
+    # Con --out, una llave que ya existe (por ejemplo la de `new`) solo se copia a la cabecera.
+    if not (salida and all(r.exists() for r in rutas_llave(a.nombre))):
+        generar_llave(a.nombre)
     if salida:
         escribir(salida, cabecera(a.nombre))
         print(f"Public, for C++ ({macro(a.nombre)}): {salida}")
@@ -166,8 +171,7 @@ PRINCIPAL = """\
 #else
 #include <WiFi.h>
 #endif
-#include "ota_key.h"
-#include "wifi_config.h"
+@INCLUDE_KEY@#include "wifi_config.h"
 
 SureOTA ota;
 
@@ -194,7 +198,7 @@ void setup() {
 
   SureOTAConfig c;
   c.identity = SUREOTA_ID("@NAME@", "@HARDWARE@", "1.0.0");  // product, board, version: raise the version for each update
-  c.keys = {@KEY@};
+  @TRUST@
   c.manifestUrl = "http://@IP@:8000/manifest.json";  // this computer
   c.allowInsecure = true;  // ONLY for testing on your network. For real devices: https:// and c.caCert
   c.checkEveryMs = 30000;  // for testing; the default is 6 hours
@@ -239,7 +243,10 @@ def nuevo(a):
         error("the ESP32-H2 has no Wi-Fi. See \"SD, MQTT, BLE\" in docs/en/RECIPES.md.")
     if carpeta.exists():
         error(f"{carpeta} already exists.")
-    if privada.exists() and publica.exists():
+    if a.sin_firma:
+        rutas_llave(a.nombre)  # valida el nombre
+        print("UNSIGNED project: whoever controls the server or your network can install any firmware on the board.")
+    elif privada.exists() and publica.exists():
         print(f"Using your existing key '{a.nombre}'.")
     else:
         generar_llave(a.nombre)
@@ -249,9 +256,12 @@ def nuevo(a):
         red = input("\nWi-Fi network for the board (2.4 GHz): ").strip() or red
         contrasena = getpass.getpass("Wi-Fi password (not shown): ")
     ip = ip_local()
-    datos = {"@NAME@": a.nombre, "@BOARD@": placa, "@HARDWARE@": placa[:32], "@KEY@": macro(a.nombre), "@IP@": ip or "YOUR_COMPUTER_IP",
+    datos = {"@NAME@": a.nombre, "@BOARD@": placa, "@HARDWARE@": placa[:32], "@IP@": ip or "YOUR_COMPUTER_IP",
              "@LIB@": Path(__file__).resolve().parent.parent.as_posix(),
              "@PLATFORM@": "espressif8266" if placa in ESP8266 else next(p for patron, p in PLATAFORMAS if re.search(patron, placa, re.I)),
+             "@INCLUDE_KEY@": "" if a.sin_firma else '#include "ota_key.h"\n',
+             "@TRUST@": "c.allowUnsigned = true;  // NO signature check: anyone who controls the server can install firmware"
+                        if a.sin_firma else f"c.keys = {{{macro(a.nombre)}}};",
              "@SSID@": json.dumps(red, ensure_ascii=False), "@PASSWORD@": json.dumps(contrasena, ensure_ascii=False)}
 
     def llenar(texto):
@@ -265,7 +275,8 @@ def nuevo(a):
     else:
         escribir(carpeta / "platformio.ini", llenar(INI))
         escribir(carpeta / ".gitignore", ".pio/\npublish/\nsrc/wifi_config.h\n")
-    escribir(codigo / "ota_key.h", cabecera(a.nombre))
+    if not a.sin_firma:
+        escribir(codigo / "ota_key.h", cabecera(a.nombre))
     escribir(codigo / "wifi_config.h", llenar(WIFI))
     escribir(principal, llenar(PRINCIPAL))
     yo = Path(__file__).resolve()
@@ -281,10 +292,8 @@ def nuevo(a):
    Leave the Serial Monitor open at 115200.
 
 2. Publish an update. Change "1.0.0" to "1.1.0" in the sketch, choose Sketch > Export Compiled Binary and then, in a terminal
-   (BOARD is the folder that the IDE created inside build/):
      cd {carpeta}
-     {yo} sign build/BOARD/{a.nombre}.ino.bin --key {a.nombre}
-     {yo} serve --lan
+     {yo} send
 
 {final}""")
         return
@@ -295,11 +304,56 @@ def nuevo(a):
 
 2. In another terminal, publish an update. Change "1.0.0" to "1.1.0" in src/main.cpp and then:
      cd {carpeta}
-     pio run
-     {yo} sign .pio/build/{placa}/firmware.bin --key {a.nombre}
-     {yo} serve --lan
+     {yo} send
 
 {final}""")
+
+
+# ---- Publicar en un paso ----------------------------------------------------------------------------------------------
+
+def compilado():
+    """El firmware del proyecto de la carpeta actual. Con PlatformIO lo compila; con Arduino usa el exportado."""
+    if Path("platformio.ini").is_file():
+        pio = shutil.which("pio") or shutil.which("platformio")
+        if not pio:
+            error("PlatformIO (pio) is missing.")
+        if subprocess.run([pio, "run"]).returncode:
+            error("the project did not compile.")
+        hallados = sorted(Path(".pio/build").glob("*/firmware.bin"))
+    else:
+        hallados = sorted(Path("build").glob("*/*.ino.bin"))
+    if not hallados:
+        error("no compiled firmware here. Run this inside your project folder (Arduino IDE: first Sketch > Export Compiled Binary).")
+    if len(hallados) > 1:
+        error("there are several builds:\n  " + "\n  ".join(map(str, hallados)) + "\nChoose one: send FILE.bin")
+    return hallados[0]
+
+
+def llaves_en(contenido):
+    """Llaves públicas que lleva dentro el .bin: el PEM completo, no solo el encabezado que mbedTLS deja en cualquiera."""
+    pem = rb"-----BEGIN PUBLIC KEY-----[A-Za-z0-9+/=\s]{80,}?-----END PUBLIC KEY-----"
+    return {b"".join(x.split()) for x in re.findall(pem, contenido)}
+
+
+def enviar(a):
+    origen = Path(a.bin) if a.bin else compilado()
+    if not origen.is_file():
+        error(f"{origen} does not exist.")
+    dentro = llaves_en(origen.read_bytes())
+    llaves = sorted(p.name[:-len(".pub.pem")] for p in CARPETA.glob("*.pub.pem")
+                    if b"".join(p.read_bytes().split()) in dentro and (CARPETA / (p.name[:-len(".pub.pem")] + ".pem")).exists())
+    if dentro and not llaves:
+        error(f"the firmware has a public key and its private key is not in {CARPETA}. Nothing was published.")
+    if len(llaves) > 1:
+        error(f"the firmware trusts several of your keys ({', '.join(llaves)}). Use sign --key, which lets you choose.")
+    a.bin, a.llave, a.sin_firma = str(origen), llaves, not llaves
+    a.producto = a.hardware = a.version = a.desde = None
+    a.archivos = a.llave_saliente = False
+    a.notas, a.url_base = "", ""
+    firmar(a)
+    if not a.no_servir:
+        a.red = True
+        servir(a)
 
 
 def firma_ok(publica, datos, firma):
@@ -368,6 +422,11 @@ def firmar(a):
     origen = Path(a.bin)
     contenido = origen.read_bytes() if origen.is_file() else error(f"{origen} does not exist.")
     producto, hardware, version = a.producto, a.hardware, a.version
+    if bool(a.llave) == a.sin_firma:
+        error("choose --key NAME to sign, or --unsigned to publish without a signature (not both).")
+    a.llave = a.llave or []
+    if a.sin_firma and not a.archivos and llaves_en(contenido):
+        error("this firmware has a public key: it rejects unsigned versions and would roll back. Sign it with --key.")
     if a.archivos:
         if not (producto and hardware and version):
             error("--fs requires --product, --hardware and --version.")
@@ -429,7 +488,7 @@ def firmar(a):
     m["packages"] = otros + [{"payload": base64.b64encode(datos).decode(), "signatures": firmas,
                               "url": (a.url_base.rstrip("/") + "/" if a.url_base else "") + archivo, "rollout": a.porcentaje}]
     guardar_manifiesto(carpeta, m)  # al final: nunca anuncia un .bin que todavía no está
-    print(f"Signed {producto}/{hardware} {version} (channel {a.canal}, {a.porcentaje}% of devices).\n"
+    print(f"{'Published UNSIGNED' if a.sin_firma else 'Signed'} {producto}/{hardware} {version} (channel {a.canal}, {a.porcentaje}% of devices).\n"
           f"Upload the {carpeta}/ folder to your server: the .bin files first and manifest.json last.")
 
 
@@ -463,15 +522,18 @@ def retirar(a):
 def verificar(a):
     m = leer_manifiesto(a.publicar)
     malos = 0
+    a.publica = a.publica or []
     for p in m["packages"]:
         datos = base64.b64decode(p["payload"])
         d = json.loads(datos)
         buenas = sum(any(firma_ok(k, datos, base64.b64decode(f)) for f in p["signatures"]) for k in a.publica)
         archivo = Path(a.publicar) / p["url"].rsplit("/", 1)[-1]
         contenido = archivo.read_bytes() if archivo.is_file() else b""
-        ok = buenas == len(a.publica) and len(contenido) == d["size"] and hashlib.sha256(contenido).hexdigest() == d["sha256"]
+        # Sin llave pública solo se puede comprobar el archivo, y solo de lo que no va firmado.
+        firmas_bien = buenas == len(a.publica) if a.publica else not p["signatures"]
+        ok = firmas_bien and len(contenido) == d["size"] and hashlib.sha256(contenido).hexdigest() == d["sha256"]
         malos += not ok
-        print("OK  " if ok else "BAD ", "{}/{} {} {} {}".format(*destino(d)), f"{p.get('rollout', 100)}%")
+        print("BAD " if not ok else "OK  " if a.publica else "UNSIGNED (file matches) ", "{}/{} {} {} {}".format(*destino(d)), f"{p.get('rollout', 100)}%")
     if malos or not m["packages"]:
         sys.exit(1)
 
@@ -546,7 +608,12 @@ class Servidor(http.server.SimpleHTTPRequestHandler):
 def servir(a):
     leer_manifiesto(a.publicar)
     host = "0.0.0.0" if a.red else "127.0.0.1"
-    with http.server.ThreadingHTTPServer((host, a.puerto), lambda *x: Servidor(*x, directory=str(a.publicar))) as s:
+    try:
+        servidor = http.server.ThreadingHTTPServer((host, a.puerto), lambda *x: Servidor(*x, directory=str(a.publicar)))
+    except OSError as e:
+        error(f"port {a.puerto} is not available ({e.strerror}). What you published is saved; if an earlier serve or send "
+              "from this folder is still running, it is already serving it.")
+    with servidor as s:
         print(f"http://{(ip_local() or host) if a.red else host}:{s.server_address[1]}/manifest.json  (for testing only; Ctrl+C to stop)", flush=True)
         try:
             s.serve_forever()
@@ -556,10 +623,10 @@ def servir(a):
 
 # Nombres en español de la 0.1.0. Siguen funcionando.
 ORDENES = {"crear-llave": "create-key", "firmar": "sign", "porcentaje": "rollout", "retirar": "withdraw", "verificar": "verify",
-           "subir": "upload", "servir": "serve"}
+           "subir": "upload", "servir": "serve", "enviar": "send"}
 OPCIONES = {"--salida": "--out", "--llave": "--key", "--archivos": "--fs", "--producto": "--product", "--canal": "--channel",
             "--desde": "--min-from", "--notas": "--notes", "--porcentaje": "--rollout", "--llave-saliente": "--outgoing-key",
-            "--publicar": "--dir", "--publica": "--public-key", "--puerto": "--port", "--red": "--lan"}
+            "--publicar": "--dir", "--publica": "--public-key", "--puerto": "--port", "--red": "--lan", "--sin-firma": "--unsigned"}
 
 
 def en_ingles(args):
@@ -580,6 +647,7 @@ def main():
     c.add_argument("--board", help="PlatformIO board id, e.g. esp32-s3-devkitc-1, esp32-c3-devkitm-1, d1_mini (default: esp32dev). "
                    "With --arduino it is only the name that identifies your hardware (default: board-v1)")
     c.add_argument("--arduino", action="store_true", help="create an Arduino IDE sketch instead of a PlatformIO project")
+    c.add_argument("--unsigned", dest="sin_firma", action="store_true", help="no signing keys: the board installs without checking who published")
     c.set_defaults(f=nuevo)
 
     c = s.add_parser("create-key")
@@ -589,7 +657,8 @@ def main():
 
     c = s.add_parser("sign")
     c.add_argument("bin", metavar="FILE.bin")
-    c.add_argument("--key", dest="llave", metavar="NAME", action="append", required=True, help="can be repeated")
+    c.add_argument("--key", dest="llave", metavar="NAME", action="append", help="can be repeated")
+    c.add_argument("--unsigned", dest="sin_firma", action="store_true", help="publish without a signature")
     c.add_argument("--fs", dest="archivos", action="store_true", help="it is a LittleFS/SPIFFS image")
     c.add_argument("--product", dest="producto", metavar="NAME")
     c.add_argument("--hardware", metavar="NAME")
@@ -612,7 +681,7 @@ def main():
         c.set_defaults(f=f)
 
     c = s.add_parser("verify")
-    c.add_argument("--public-key", dest="publica", metavar="FILE", action="append", required=True)
+    c.add_argument("--public-key", dest="publica", metavar="FILE", action="append", help="omit it only for unsigned versions")
     c.set_defaults(f=verificar)
 
     c = s.add_parser("upload")
@@ -621,6 +690,14 @@ def main():
     for x, d in destinos:
         c.add_argument(x, dest=d, metavar="NAME")
     c.set_defaults(f=subir)
+
+    c = s.add_parser("send", help="compile, publish and serve, inside the project folder")
+    c.add_argument("bin", metavar="FILE.bin", nargs="?", help="default: the project's build")
+    c.add_argument("--channel", dest="canal", metavar="NAME", default="stable")
+    c.add_argument("--rollout", dest="porcentaje", metavar="PERCENT", type=porcentaje_ok, default=100)
+    c.add_argument("--port", dest="puerto", metavar="PORT", type=int, default=8000)
+    c.add_argument("--no-serve", dest="no_servir", action="store_true", help="only publish")
+    c.set_defaults(f=enviar)
 
     c = s.add_parser("serve")
     c.add_argument("--port", dest="puerto", metavar="PORT", type=int, default=8000)

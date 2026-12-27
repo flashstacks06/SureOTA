@@ -31,6 +31,8 @@ If the library folder has another name, adjust it. On Windows use `python`. It a
 | `my-product/wifi_config.h` | Your Wi-Fi, for testing only |
 | `~/.sureota/my-product.pem` | Your **private** key. Keep a copy outside your computer |
 
+To skip keys and signing, add `--unsigned` ([what you give up](SECURITY.md#without-signatures)).
+
 If you will use more than one type of board, give each its own name with `--board`, for example `--board garden-c3`. That name decides which firmware each device receives.
 
 ## 3. Flash version 1.0.0 by cable
@@ -43,12 +45,11 @@ If you will use more than one type of board, give each its own name with `--boar
 
 1. Change `"1.0.0"` to `"1.1.0"` in the sketch.
 2. Choose **Sketch > Export Compiled Binary**. The IDE creates `build/` with one folder per board, for example `build/esp32.esp32.esp32/`.
-3. Sign and publish:
+3. Publish (`send` picks your key and signs; if there are builds for several boards, pass the `.bin`):
 
 ```bash
 cd my-product
-python3 ../libraries/SureOTA/tools/sureota.py sign build/esp32.esp32.esp32/my-product.ino.bin --key my-product
-python3 ../libraries/SureOTA/tools/sureota.py serve --lan
+python3 ../libraries/SureOTA/tools/sureota.py send
 ```
 
 Always sign the one that ends in **`.ino.bin`**. The `.merged.bin` holds the whole flash and only works by cable; the tool rejects it.
@@ -57,18 +58,18 @@ The board must be on the same network as your computer. It updates in about a mi
 
 ## Using an example or your own sketch
 
-The examples (comments in Spanish) are in **File > Examples > SureOTA**. They do not include a key, so they do not compile as they are:
+The examples are in **File > Examples > SureOTA**. They do not include a key, so they do not compile as they are:
 
 1. Save it in your own folder with **File > Save As**.
-2. Create the key next to the `.ino`. The examples expect the name `mi-producto`:
+2. Create the key next to the `.ino`. The examples expect the name `my-product`:
 
 ```bash
-python3 libraries/SureOTA/tools/sureota.py create-key mi-producto --out Minimo/ota_key.h
+python3 libraries/SureOTA/tools/sureota.py create-key my-product --out Minimal/ota_key.h
 ```
 
 3. Open the sketch again to see the new file.
 
-For your own sketch it is the same: create the key and copy what you need from the `Minimo` example.
+For your own sketch it is the same: create the key and copy what you need from the `Minimal` example.
 
 ## Next
 

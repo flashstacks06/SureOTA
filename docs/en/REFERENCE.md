@@ -4,10 +4,11 @@
 
 | Option | Default | What it is for |
 |---|---|---|
-| `identity`, `keys` | — | Required. Up to 4 public keys |
+| `identity`, `keys` | — | Required. Up to 4 public keys (none with `allowUnsigned`) |
+| `allowUnsigned` | no | Install without checking signatures. See [Security](SECURITY.md#without-signatures) |
 | `minSignatures` | 1 | How many different keys must have signed |
 | `manifestUrl`, `caCert`, `headers` | — | Headers are only sent to the manifest's server, never to another |
-| `allowInsecure` | no | Allows `http://` or not checking the certificate. The signature is still required |
+| `allowInsecure` | no | Allows `http://` or not checking the certificate. The signature is still required unless `allowUnsigned` |
 | `httpTimeoutMs`, `tlsRxBuffer` | 15 s, 16384 | The second one, ESP8266 only |
 | `channel` | `stable` | Channel the device follows |
 | `deviceId` | MAC | Used to decide the percentage |
@@ -87,6 +88,8 @@ Errors and how to fix them are in [Troubleshooting](TROUBLESHOOTING.md).
 |---|---|
 | `new NAME [--board esp32dev]` | Creates a complete PlatformIO project in the folder `NAME`, ready to flash. Reuses the key if it exists |
 | `new NAME --arduino` | The same, as an Arduino IDE sketch. Here `--board` is only the name of your board in the identity (`board-v1` if omitted) |
+| `new NAME --unsigned` | Project with no keys and no signature |
+| `send [FILE.bin]` | Inside the project: compiles (PlatformIO), publishes, signs if the firmware carries your key, and serves on your network. `--no-serve` only publishes |
 | `create-key NAME [--out file.h]` | Creates a key in `~/.sureota`; `--out` writes the C++ header |
 | `sign FILE --key NAME` | Signs and adds to the manifest |
 | `rollout VERSION N` | Changes the percentage of devices that get it |
@@ -104,6 +107,7 @@ Errors and how to fix them are in [Troubleshooting](TROUBLESHOOTING.md).
 | `--min-from` | Minimum version the device must have |
 | `--url-base` | Where the `.bin` files are, if not next to the manifest |
 | `--fs` | It is a file system image; needs `--product`, `--hardware` and `--version` |
+| `--unsigned` | Publish without a signature, instead of `--key` |
 | `--outgoing-key` | The new `.bin` no longer trusts one of the signing keys |
 
 All except `new` and `create-key` work on the `publish/` folder; change it with `--dir`. The environment variable `SUREOTA_KEYS` changes the key folder, `SUREOTA_PASSWORD` gives the password without asking (only for automated tests) and `SUREOTA_TOKEN` gives the panel token.

@@ -29,4 +29,4 @@
 - `rollout`: 0 to 100; 100 if missing. Each device gets the number `SHA-256(sha256 + "|" + deviceId)`, first 4 bytes, modulo 100; it installs if that is lower than `rollout`.
 - `url` and `rollout` are **not signed**, so they can be changed without the key.
 - The device ignores packages it does not understand or that are not properly signed, and picks the highest version that applies to it. Firmware goes before files.
-- Up to 4 signatures are read per package.
+- Up to 4 signatures are read per package. Unsigned versions have an empty list and are only accepted with `allowUnsigned`.

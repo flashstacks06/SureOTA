@@ -135,8 +135,8 @@ static void testUtil() {
   CHECK(base64Decode("YWI=", 4, o) && o == "ab" && base64Decode("YQ==", 4, o) && o == "a" && base64Decode("YWJj", 4, o) && o == "abc");
   for (const char* bad : {"", "YWI", "Y=I=", "YW\nj", "====", "Y==="}) CHECK(!base64Decode(bad, strlen(bad), o));
   State s, r;
-  s.hash = "ab"; s.attempts = 2; s.trial = true; s.version = "1.2.3"; s.fsVersion = "4.5.6";
-  CHECK(decodeState(encodeState(s), r) && r.hash == "ab" && r.attempts == 2 && r.trial && r.version == "1.2.3" && r.fsVersion == "4.5.6");
+  s.hash = std::string(64, 'a'); s.attempts = 2; s.trial = true; s.version = "1.2.3"; s.fsVersion = "4.5.6";
+  CHECK(decodeState(encodeState(s), r) && r.hash == s.hash && r.attempts == 2 && r.trial && r.version == "1.2.3" && r.fsVersion == "4.5.6");
   CHECK(!decodeState("a|b", r));
 }
 
@@ -189,6 +189,157 @@ static void testConfig() {
   bad([](Config& c) { c.minSignatures = 2; });
   bad([](Config& c) { c.minSignatures = 0; });
   bad([](Config& c) { c.manifestUrl = "x"; });
+  bad([](Config& c) { c.allowUnsigned = true; });  // con llaves parecería protegido sin estarlo
+}
+
+static void testUnsigned() {
+  auto unsignedRig = [](Rig& r, const std::string& caso) {
+    r.c.keys.clear();
+    r.c.allowUnsigned = true;
+    r.s.files[URL] = slurp("caso_" + caso + ".json");
+    SAME(r.begin(), Error::Ok);
+  };
+  // Un manifiesto sin firma se instala; el equipo con llaves lo sigue rechazando (casos sin_firma).
+  { Rig r; unsignedRig(r, "sin_firma"); SAME(r.e.check(), Error::Ok); SAME(r.e.install(), Error::Ok); CHECK(r.f.begins == 1); }
+  // La huella y los campos se comprueban igual.
+  { Rig r; unsignedRig(r, "sin_firma"); r.s.files[binUrl] = std::string(bin.size(), 'x'); SAME(r.e.check(), Error::Ok); SAME(r.e.install(), Error::HashMismatch); }
+  { Rig r; unsignedRig(r, "ajeno_product"); SAME(r.e.check(), Error::NoMatch); }
+  { Rig r; unsignedRig(r, "nulo_en_version"); SAME(r.e.check(), Error::BadManifest); }
+  // Paso a firmado: el equipo sin llaves acepta una versión firmada.
+  { Rig r; unsignedRig(r, "bueno"); SAME(r.e.check(), Error::Ok); }
+}
+
+static void testRecovery() {
+  State state;
+  CHECK(decodeState("|0|0||", state));
+  CHECK(decodeState("|0|0|1.2.3|2.0.0", state));
+  for (const char* bad : {"|256|0||", "|-1|0||", "|x|0||", "|0|2||", "|0|1||", "ab|1|0|1.0.0|",
+                          "|0|0|bad|", "|0|0||bad", "|0|0|||"})
+    CHECK(!decodeState(bad, state));
+  {
+    Rig r;
+    r.p.saved = "invalid";
+    SAME(r.begin(), Error::Storage);
+    SAME(r.e.check(), Error::NotReady);
+    SAME(r.e.offer(good.data(), good.size(), URL), Error::NotReady);
+    SAME(r.e.install(), Error::NotReady);
+    SAME(r.e.beginWrite(), Error::NotReady);
+    r.run(60000);
+    CHECK(!r.f.begins && r.p.saved == "invalid");
+    r.p.saved.clear();
+    SAME(r.begin(), Error::Ok);
+    SAME(r.e.check(), Error::Ok);
+    SAME(r.e.beginWrite(), Error::Ok);
+    SAME(r.begin(), Error::Busy);
+    CHECK(r.e.writing() && r.e.hasPackage());
+    r.e.abortWrite();
+    SAME(r.e.install(), Error::Ok);
+    SAME(r.begin(), Error::RebootPending);
+  }
+  {
+    Rig r;
+    r.p.saved = "invalid";
+    r.p.pending = true;
+    SAME(r.begin(), Error::Storage);
+    SAME(r.e.confirm(), Error::Storage);
+    r.run(r.c.trialMs);
+    CHECK(r.p.invalid && !r.p.valid && r.p.saved == "invalid");
+  }
+  {
+    Rig r;
+    r.p.rollback = false;
+    r.p.saved = "invalid";
+    SAME(r.begin(), Error::Ok);
+    SAME(r.e.check(), Error::Ok);
+    SAME(r.e.install(), Error::Ok);
+  }
+  {
+    Rig r;
+    r.c.maxAttempts = 1;
+    r.f.failFinish = true;
+    r.begin();
+    SAME(r.e.check(), Error::Ok);
+    SAME(r.e.install(), Error::Activate);
+    CHECK(!r.e.hasPackage());
+    SAME(r.e.install(), Error::NotReady);
+    SAME(r.e.beginWrite(), Error::NotReady);
+    CHECK(r.f.begins == 1);
+    Rig b;
+    b.c.maxAttempts = 1;
+    b.p.saved = r.p.saved;
+    b.begin();
+    SAME(b.e.check(), Error::Blocked);
+    b.p.failSave = true;
+    SAME(b.e.forgetFailures(), Error::Storage);
+    SAME(b.e.check(), Error::Blocked);
+    b.p.failSave = false;
+    SAME(b.e.forgetFailures(), Error::Ok);
+    SAME(b.e.check(), Error::Ok);
+  }
+}
+
+static void testDeadline() {
+  {
+    Rig r;
+    r.p.pending = true;
+    r.c.manifestUrl.clear();
+    r.c.trialMs = 5000;
+    r.c.stableMs = 3000;
+    r.c.healthy = [] { return true; };
+    SAME(r.begin(), Error::Ok);
+    r.run(4000);
+    CHECK(r.p.valid == 1 && !r.p.invalid);
+  }
+  {
+    Rig r;
+    r.p.pending = true;
+    r.c.manifestUrl.clear();
+    r.c.trialMs = 5000;
+    r.c.stableMs = 0;
+    r.c.healthy = [&] { r.p.now += 5000; return true; };
+    SAME(r.begin(), Error::Ok);
+    r.e.handle();
+    r.e.handle();
+    CHECK(!r.p.valid && r.p.invalid);
+  }
+  for (uint32_t stable : {5000u, 7000u}) {
+    Rig r;
+    r.c.trialMs = 5000;
+    r.c.stableMs = stable;
+    SAME(r.begin(), Error::BadConfig);
+  }
+  for (uint32_t elapsed : {4999u, 5000u, 5001u}) {
+    Rig r;
+    r.p.pending = true;
+    r.c.manualConfirm = true;
+    r.c.trialMs = 5000;
+    SAME(r.begin(), Error::Ok);
+    r.p.now += elapsed;
+    SAME(r.begin(), Error::OnTrial);  // no reiniciar el plazo al desbordarse millis()
+    SAME(r.e.confirm(), elapsed < 5000 ? Error::Ok : Error::Timeout);
+    CHECK(r.p.valid == (elapsed < 5000));
+  }
+  {
+    Rig r;
+    bool busy = true;
+    r.p.pending = true;
+    r.c.manifestUrl.clear();
+    r.c.trialMs = 5000;
+    r.c.stableMs = 2000;
+    r.c.healthy = [] { return true; };
+    r.c.canInstall = [&] { return !busy; };
+    SAME(r.begin(), Error::Ok);
+    r.p.now += 3000;
+    r.e.handle();
+    r.run(3000);
+    CHECK(!r.p.valid && !r.p.invalid);
+    SAME(r.e.confirm(), Error::Timeout);
+    r.p.now -= 6000;  // simular otra vuelta completa del reloj
+    SAME(r.e.confirm(), Error::Timeout);
+    busy = false;
+    r.e.handle();
+    CHECK(!r.p.valid && r.p.invalid);
+  }
 }
 
 static void testDownload() {
@@ -347,7 +498,7 @@ int main(int argc, char** argv) {
   k1 = slurp("uno.pub.pem"); k2 = slurp("dos.pub.pem"); k3 = slurp("tres.pub.pem");
   good = slurp("caso_bueno.json"); bin = slurp("nuevo.bin");
   binUrl = "https://x.test/ota/prod-hw1-stable-firmware-1.1.0.bin";
-  testUtil(); testConfig(); testCases(); testDownload(); testPush(); testTrial(); testFilesystemAndSchedule(); testReporter();
+  testUtil(); testConfig(); testUnsigned(); testRecovery(); testDeadline(); testCases(); testDownload(); testPush(); testTrial(); testFilesystemAndSchedule(); testReporter();
   printf("%d comprobaciones, %d fallas\n", checks, fails);
   return fails ? 1 : 0;
 }

@@ -120,13 +120,14 @@ void HttpSource::close() {
 }  // namespace sureota
 
 sureota::Error SureOTA::begin(const SureOTAConfig& c) {
+  sureota::Error e = sureota::Engine::begin(c);
+  if (e == sureota::Error::Busy || e == sureota::Error::RebootPending || e == sureota::Error::OnTrial) return e;
   source.caCert = c.caCert;
   source.allowInsecure = c.allowInsecure;
   source.timeoutMs = c.httpTimeoutMs;
   source.tlsRxBuffer = c.tlsRxBuffer;
   source.headers = c.headers;
   source.headersOrigin = sureota::urlOrigin(c.manifestUrl);
-  sureota::Error e = sureota::Engine::begin(c);
   // Se pregunta al arranque y no al motor: una versión nueva mal configurada también se tiene que regresar.
   uint32_t trial = c.trialMs ? c.trialMs : 600000;
   if (platform.pendingVerify()) platform.armDeadline(trial > 0x7fffffff ? 0xffffffff : trial * 2);

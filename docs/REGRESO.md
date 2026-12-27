@@ -18,6 +18,14 @@ Si no lo logra en `trialMs` (10 min), se regresa. También se regresa con **cual
 - Si `loop()` se traba, un reloj aparte reinicia al doble de `trialMs`. Ese último recurso no espera a `canInstall`.
 - Mientras está a prueba no acepta otra actualización: pisaría el respaldo.
 
+## Plazo, estado y reintentos
+
+Con regreso automático y confirmación automática, `stableMs` debe ser menor que `trialMs` o `begin()` devuelve `BadConfig`. Deja margen para la primera consulta y la conexión. Al alcanzar el plazo, `confirm()` devuelve `Timeout`, incluso si `canInstall()` aplaza el reinicio. Sigue llamando a `handle()` para que pueda regresar.
+
+Si `begin()` devuelve `Storage`, el motor suspende las consultas e instalaciones y no confirma una versión a prueba. Conserva las llamadas a `handle()` para vigilar el arranque. Recupera el almacenamiento antes de volver a iniciar. Durante una escritura, una prueba o un reinicio pendiente, `begin()` devuelve `Busy`, `OnTrial` o `RebootPending`, respectivamente, y conserva la configuración.
+
+Al agotar los intentos por fallo de activación, se descarta la selección. Otro `install()` devuelve `NotReady`. Consulta de nuevo para conocer el bloqueo o encontrar una versión superior. Si `forgetFailures()` devuelve `Storage`, el bloqueo sigue vigente.
+
 ## Qué se ve en el equipo
 
 Salida del [emulador](../test/qemu/probar.py) cuando se va la luz antes de confirmarse la versión nueva:

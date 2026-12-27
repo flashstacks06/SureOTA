@@ -17,3 +17,11 @@ Protege contra alguien que controle tu servidor, tu red o tu dominio: sin la lla
 ## Reportar una falla
 
 No abras un *issue* público con los detalles. Usa **Security → Report a vulnerability** en GitHub si está disponible, o abre un *issue* que solo pida un contacto privado.
+
+## Sin firma
+
+`c.allowUnsigned = true` (sin `keys`), `new --unsigned` y `sign --unsigned` desactivan la comprobación de firma. Solo pasa si lo pides.
+
+Sin firma, quien controle el servidor, o la red si usas `http://`, **puede instalar cualquier firmware** en tus equipos. El SHA-256 solo detecta descargas dañadas. Sirve para aprender y probar en tu red; si lo usas fuera de ella, usa HTTPS con `caCert`.
+
+Para pasar a firmado: crea una llave, ponla en `c.keys`, quita `allowUnsigned` y publica esa versión con `sign --key`. Los equipos sin llaves la instalan y desde ahí exigen firma. El ESP8266 no puede regresar, así que pruébalo primero en una placa.

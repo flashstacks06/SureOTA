@@ -18,6 +18,10 @@ bool nameOk(const std::string& s, size_t max = 32) {
   return true;
 }
 
+bool hashOk(const std::string& hash) {
+  return hash.size() == 64 && hash.find_first_not_of("0123456789abcdef") == std::string::npos;
+}
+
 bool versionOk(const std::string& v) {
   uint32_t n[3];
   return v.size() == strlen(v.c_str()) && parseVersion(v.c_str(), n);
@@ -46,7 +50,7 @@ bool parsePayload(const std::string& raw, Package& p) {
   p.size = d["size"].as<uint32_t>();
   if (!nameOk(p.product) || !nameOk(p.hardware) || !nameOk(p.channel) || !versionOk(p.version) || !p.size) return false;
   if (!d["min_from"].isNull() && !versionOk(p.minFrom)) return false;
-  if (p.sha256.size() != 64 || p.sha256.find_first_not_of("0123456789abcdef") != std::string::npos) return false;
+  if (!hashOk(p.sha256)) return false;
   return p.notes.size() <= 500;
 }
 
@@ -65,8 +69,15 @@ bool decodeState(const std::string& v, State& s) {
     part[i] = v.substr(from, bar - from);
     from = bar + 1;
   }
+  // Validar todo antes de modificar el estado del llamador.
+  if (part[1].empty() || part[1].size() > 3 || part[1].find_first_not_of("0123456789") != std::string::npos) return false;
+  int attempts = atoi(part[1].c_str());
+  if (attempts > 255 || (part[2] != "0" && part[2] != "1")) return false;
+  if (!part[3].empty() && !versionOk(part[3])) return false;
+  if (!part[4].empty() && !versionOk(part[4])) return false;
+  if (attempts ? (!hashOk(part[0]) || part[3].empty()) : (!part[0].empty() || part[2] == "1")) return false;
   s.hash = part[0];
-  s.attempts = (uint8_t)atoi(part[1].c_str());
+  s.attempts = (uint8_t)attempts;
   s.trial = part[2] == "1";
   s.version = part[3];
   s.fsVersion = part[4];
@@ -85,7 +96,14 @@ uint8_t rolloutBucket(const std::string& deviceId, const std::string& sha256) {
 }
 
 Error Engine::begin(const Config& c) {
+  if (writing_) return Error::Busy;
+  if (rebootPending_) return Error::RebootPending;
+  if (trial_) return Error::OnTrial;
   ready_ = selected_ = false;
+  revertedNotice_ = confirmedNotice_ = false;
+  done_ = 0;
+  status_ = 0;
+  pkg_ = Package();
   cfg_ = c;
   // "SUREOTA1|producto|hardware|version|"
   std::string id = c.identity ? c.identity : "";
@@ -102,7 +120,9 @@ Error Engine::begin(const Config& c) {
   hardware_ = part[2];
   version_ = part[3];
   if (!nameOk(product_) || !nameOk(hardware_) || !versionOk(version_) || !nameOk(cfg_.channel)) return Error::BadConfig;
-  if (cfg_.keys.empty() || cfg_.keys.size() > MAX_KEYS || !cfg_.minSignatures || cfg_.minSignatures > cfg_.keys.size())
+  // Sin firma solo si se pide y sin llaves: con las dos cosas parecería protegido sin estarlo.
+  if (cfg_.allowUnsigned ? !cfg_.keys.empty()
+                         : cfg_.keys.empty() || cfg_.keys.size() > MAX_KEYS || !cfg_.minSignatures || cfg_.minSignatures > cfg_.keys.size())
     return Error::BadConfig;
   for (size_t i = 0; i < cfg_.keys.size(); i++) {
     if (!publicKeyOk(cfg_.keys[i])) return Error::BadConfig;
@@ -112,13 +132,14 @@ Error Engine::begin(const Config& c) {
   }
   if (!cfg_.manifestUrl.empty() && urlOrigin(cfg_.manifestUrl).empty()) return Error::BadConfig;
   if (!cfg_.maxAttempts || !cfg_.trialMs) return Error::BadConfig;
+  if (p_.canRollback() && !c.manualConfirm && (c.healthy || !c.manifestUrl.empty()) && c.stableMs >= c.trialMs) return Error::BadConfig;
   deviceId_ = cfg_.deviceId.empty() ? p_.deviceId() : cfg_.deviceId;
 
   st_ = State();
   Error result = p_.load(st_) || !p_.canRollback() ? Error::Ok : Error::Storage;
   trial_ = p_.pendingVerify();
   trialStart_ = p_.millis();
-  proved_ = wasHealthy_ = false;
+  expired_ = proved_ = wasHealthy_ = false;
   if (st_.trial && !trial_) {
     // Se instaló una versión y esta no está a prueba: o ya se confirmó (y se fue la luz antes de anotarlo) o se regresó.
     bool confirmed = st_.version == version_;
@@ -130,7 +151,7 @@ Error Engine::begin(const Config& c) {
     (confirmed ? confirmedNotice_ : revertedNotice_) = true;
     if (!p_.save(st_) && p_.canRollback()) result = Error::Storage;
   }
-  ready_ = true;
+  ready_ = result == Error::Ok;
   schedule(cfg_.firstCheckMs);
   return result;
 }
@@ -210,6 +231,11 @@ Error Engine::offer(const char* manifest, size_t len, const std::string& baseUrl
   return e;
 }
 
+bool Engine::blocked(const Package& pkg) const {
+  return pkg.image == Image::Firmware && st_.attempts >= cfg_.maxAttempts && versionOk(st_.version) &&
+         compareVersions(pkg.version.c_str(), st_.version.c_str()) <= 0;
+}
+
 Error Engine::offerInner(const char* manifest, size_t len, const std::string& baseUrl) {
   JsonDocument d;
   if (deserializeJson(d, manifest, len) || d["sureota"].as<int>() != 1 || !d["packages"].is<JsonArrayConst>()) return Error::BadManifest;
@@ -251,7 +277,7 @@ Error Engine::offerInner(const char* manifest, size_t len, const std::string& ba
         break;
       }
     }
-    if (good < cfg_.minSignatures) {
+    if (!cfg_.allowUnsigned && good < cfg_.minSignatures) {
       reason(Error::BadSignature);
       continue;
     }
@@ -275,8 +301,7 @@ Error Engine::offerInner(const char* manifest, size_t len, const std::string& ba
       continue;
     }
     // Bloquea también las anteriores: si no, con dos versiones malas publicadas iría y vendría entre ellas sin fin.
-    if (!fs && st_.attempts >= cfg_.maxAttempts && versionOk(st_.version) &&
-        compareVersions(p.version.c_str(), st_.version.c_str()) <= 0) {
+    if (blocked(p)) {
       reason(Error::Blocked);
       continue;
     }
@@ -312,6 +337,7 @@ Error Engine::beginWrite() {
   if (trial_) return Error::OnTrial;
   if (rebootPending_) return Error::RebootPending;
   if (!canInstall()) return Error::Busy;
+  if (blocked(pkg_)) return Error::Blocked;
   // Si no se puede anotar qué versión de archivos quedó, se volvería a instalar en cada revisión.
   if (pkg_.image == Image::Filesystem && !p_.save(st_)) return Error::Storage;
   emit(Event::Installing);
@@ -378,6 +404,7 @@ Error Engine::endWrite() {
     // Sigue contando como intento: una imagen que el arranque rechaza no se debe bajar para siempre.
     st_.trial = false;
     p_.save(st_);
+    if (blocked(pkg_)) selected_ = false;
     return Error::Activate;
   }
   selected_ = false;
@@ -462,8 +489,15 @@ Error Engine::install() {
 
 // ---- Prueba de la versión nueva --------------------------------------------------------------------------------------
 
+bool Engine::trialExpired() {
+  if (p_.millis() - trialStart_ >= cfg_.trialMs) expired_ = true;
+  return expired_;
+}
+
 Error Engine::confirm() {
   if (!trial_) return Error::Ok;
+  if (trialExpired()) return Error::Timeout;
+  if (!ready_) return Error::Storage;
   if (!p_.markValid()) return Error::Flash;
   trial_ = false;
   st_.trial = false;
@@ -480,28 +514,36 @@ void Engine::revert() {
 
 Error Engine::forgetFailures() {
   if (!ready_) return Error::NotReady;
-  if (st_.trial) return Error::OnTrial;
-  st_.hash.clear();
-  st_.attempts = 0;
-  return p_.save(st_) ? Error::Ok : Error::Storage;
+  if (trial_ || st_.trial) return Error::OnTrial;
+  State cleared = st_;
+  cleared.hash.clear();
+  cleared.attempts = 0;
+  if (!p_.save(cleared)) return Error::Storage;
+  st_ = cleared;
+  return Error::Ok;
 }
 
 void Engine::trialStep() {
+  if (trialExpired()) {
+    if (canInstall()) revert();
+    return;
+  }
+  if (!ready_) return;
   uint32_t now = p_.millis();
   // Sin ninguna señal de salud configurada no se confirma sola: hay que llamar a confirm().
   bool automatic = !cfg_.manualConfirm && (cfg_.healthy || !cfg_.manifestUrl.empty());
   bool ok = automatic && (cfg_.manifestUrl.empty() || proved_) && (!cfg_.healthy || cfg_.healthy());
   if (ok && !wasHealthy_) healthySince_ = now;
   wasHealthy_ = ok;
-  if (ok) {
-    if (now - healthySince_ >= cfg_.stableMs) confirm();
-    return;
-  }
-  if (now - trialStart_ >= cfg_.trialMs && canInstall()) revert();
+  if (ok && now - healthySince_ >= cfg_.stableMs) confirm();
 }
 
 void Engine::handle() {
-  if (!ready_) return;
+  // Con estado ilegible se mantiene la vigilancia del arranque, sin instalar ni confirmar.
+  if (!ready_) {
+    if (trial_) trialStep();
+    return;
+  }
   if (revertedNotice_) {
     revertedNotice_ = false;
     emit(Event::Reverted);
@@ -511,7 +553,7 @@ void Engine::handle() {
     emit(Event::Confirmed);
   }
   if (trial_) trialStep();
-  if (writing_) return;
+  if (expired_ || writing_) return;
   if (rebootPending_) {
     if (cfg_.autoReboot && canInstall()) p_.restart();
     return;

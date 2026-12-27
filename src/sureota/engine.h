@@ -81,6 +81,7 @@ struct Config {
   const char* identity = nullptr;  // SUREOTA_ID("producto", "hardware", "1.2.3")
   std::vector<const char*> keys;   // llaves públicas de confianza (hasta 4)
   uint8_t minSignatures = 1;       // cuántas llaves DISTINTAS deben haber firmado
+  bool allowUnsigned = false;      // SIN FIRMA (sin llaves): quien controle el servidor o la red puede instalar lo que quiera
 
   std::string manifestUrl;         // vacío: solo se usa con offer()
   std::string channel = "stable";
@@ -176,6 +177,8 @@ class Engine {
     if (observer_) observer_(e, err);
     if (cfg_.onEvent) cfg_.onEvent(e, err);
   }
+  bool blocked(const Package& pkg) const;
+  bool trialExpired();
   void trialStep();
   void schedule(uint32_t ms);
 
@@ -188,6 +191,7 @@ class Engine {
   Sha256 sha_;
   std::string product_, hardware_, version_, deviceId_;
   bool ready_ = false, selected_ = false, trial_ = false, rebootPending_ = false, writing_ = false;
+  bool expired_ = false;
   bool proved_ = false;    // desde que arrancó ya logró leer un manifiesto con firma válida
   bool wasHealthy_ = false, revertedNotice_ = false, confirmedNotice_ = false;
   uint32_t trialStart_ = 0, healthySince_ = 0, nextFrom_ = 0, nextWait_ = 0, done_ = 0;

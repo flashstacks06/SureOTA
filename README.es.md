@@ -4,7 +4,9 @@
 
 [![pruebas](https://github.com/flashstacks06/SureOTA/actions/workflows/pruebas.yml/badge.svg)](https://github.com/flashstacks06/SureOTA/actions/workflows/pruebas.yml) [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 
-Librería de Arduino para actualizar equipos por internet sin miedo a dejarlos inservibles. El equipo solo instala lo que **tú firmaste** y, si es un ESP32 y la versión nueva falla, **regresa solo a la anterior**.
+Librería de Arduino para actualizar equipos por internet sin miedo a dejarlos inservibles. De forma predeterminada el equipo solo instala lo que **tú firmaste** y, si es un ESP32 y la versión nueva falla, **regresa solo a la anterior**.
+
+▶ **[Mira el video](docs/video/SureOTA-es.mp4)** (79 segundos).
 
 > **Versión inicial, sin probar en placas reales.** El motor tiene pruebas automáticas, el regreso automático se probó en el emulador de Espressif (ESP32) y los ejemplos compilan. Antes de usarla en equipos que no puedas alcanzar con un cable, completa la [lista de pruebas en placa](docs/PRUEBAS_EN_PLACA.md).
 
@@ -22,10 +24,10 @@ pio run -t upload -t monitor                             # por cable, solo esta 
 `new` crea tu llave de firma y un proyecto completo con tu Wi-Fi. Para mandar la primera actualización, cambia `"1.0.0"` por `"1.1.0"` en `src/main.cpp` y, en otra terminal:
 
 ```bash
-pio run
-python3 ../SureOTA/tools/sureota.py sign .pio/build/esp32dev/firmware.bin --key mi-producto
-python3 ../SureOTA/tools/sureota.py serve --lan          # la placa se actualiza sola por Wi-Fi
+python3 ../SureOTA/tools/sureota.py send   # compila, firma, publica y sirve: la placa se actualiza sola
 ```
+
+**¿Sin firmar?** Para empezar sin llaves ni contraseña, usa `new mi-producto --unsigned`; el resto es igual. Ojo: así quien controle el servidor o la red puede instalar lo que quiera en tu placa. Ver [Seguridad](docs/SEGURIDAD.md#sin-firma).
 
 Eso es una prueba en tu propia red. Para equipos reales, [publica con HTTPS](docs/PUBLICAR.md). Para agregar SureOTA a un proyecto que ya tienes, sigue la [guía paso a paso](docs/GUIA.md).
 
@@ -41,7 +43,7 @@ La versión nueva entra **a prueba** (ESP32). Si no demuestra que funciona, el e
 
 ## Qué incluye
 
-- **Firma obligatoria** (ECDSA P-256), comprobada *antes* de borrar la flash.
+- **Firma activada de fábrica** (ECDSA P-256), comprobada *antes* de borrar la flash. Se puede desactivar a propósito.
 - **Regreso automático** en ESP32, y bloqueo de una versión que falla 3 veces.
 - **Despliegue por porcentaje:** 10 % hoy, 100 % mañana, sin volver a firmar.
 - **Canales** (`stable`, `beta`…), varios productos y placas en un mismo manifiesto.
@@ -116,7 +118,7 @@ En todos los ESP32 hace falta una tabla de particiones con **dos** espacios de a
 | [Pruebas en placa](docs/PRUEBAS_EN_PLACA.md) | Lista antes de vender equipos |
 | [Contribuir](CONTRIBUTING.md) | Correr las pruebas y agregar plataformas |
 
-Ejemplos: [`Minimo`](examples/Minimo/Minimo.ino), [`Completo`](examples/Completo/Completo.ino), [`PortalLocal`](examples/PortalLocal/PortalLocal.ino) y [`ConPanel`](examples/ConPanel/ConPanel.ino).
+Ejemplos: [`Minimal`](examples/Minimal/Minimal.ino), [`Full`](examples/Full/Full.ino), [`LocalPortal`](examples/LocalPortal/LocalPortal.ino), [`NoSignature`](examples/NoSignature/NoSignature.ino) (sin llaves), [`ButtonInstall`](examples/ButtonInstall/ButtonInstall.ino) (instalar con botón), [`HealthCheck`](examples/HealthCheck/HealthCheck.ino) (tu propia comprobación), [`FromSDCard`](examples/FromSDCard/FromSDCard.ino) (desde tarjeta SD) y [`WithPanel`](examples/WithPanel/WithPanel.ino).
 
 ## Otras opciones que conviene conocer
 
@@ -124,7 +126,7 @@ Revisado en diciembre de 2026, según su propia documentación:
 
 | | SureOTA | [esp32FOTA](https://github.com/chrisjoyce911/esp32FOTA) | [ESP32-OTA-Pull](https://github.com/mikalhart/ESP32-OTA-Pull) | [ElegantOTA](https://github.com/ayushsharma82/ElegantOTA) (gratuita) |
 |---|---|---|---|---|
-| Firma del firmware | Obligatoria | Opcional | No la menciona | No (MD5) |
+| Firma del firmware | De fábrica | Opcional | No la menciona | No (MD5) |
 | Regreso automático administrado | Sí (ESP32) | No lo menciona | No lo menciona | No lo menciona |
 | Porcentaje de equipos | Sí | No lo menciona | No; por MAC | No |
 | Imagen de archivos | Sí | Sí | No la menciona | Sí |

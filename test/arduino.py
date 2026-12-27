@@ -60,13 +60,13 @@ if __name__ == "__main__":
         AMBIENTE = {**os.environ, "SUREOTA_KEYS": str(T / "llaves"), "SUREOTA_PASSWORD": "desechable", "ARDUINO_DIRECTORIES_USER": str(T / "usuario")}
         exigir([ARDUINO, "lib", "install", "ArduinoJson"])
         exigir(CLI + ["new", "demo", "--arduino"], T)
-        exigir(CLI + ["create-key", "mi-producto", "--out", T / "ota_key.h"])
+        exigir(CLI + ["create-key", "my-product", "--out", T / "ota_key.h"])
         sketches = [T / "demo"]
-        for e in ("Minimo", "Completo", "PortalLocal", "ConPanel"):
+        for e in ("Minimal", "Full", "LocalPortal", "WithPanel", "NoSignature", "ButtonInstall", "HealthCheck", "FromSDCard"):
             shutil.copytree(RAIZ / "examples" / e, T / e, ignore=shutil.ignore_patterns("ota_key.h"))
             sketches.append(T / e)
-        codigo, texto, _ = compilar(placas[0], T / "Minimo")
-        mal = codigo == 0 or "Falta ota_key.h" not in texto
+        codigo, texto, _ = compilar(placas[0], T / "Minimal")
+        mal = codigo == 0 or "ota_key.h is missing" not in texto
         print("MAL sin llave no avisa" if mal else "OK  sin llave avisa", flush=True)
         for s in sketches[1:]:
             shutil.copy(T / "ota_key.h", s)

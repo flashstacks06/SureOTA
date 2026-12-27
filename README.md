@@ -4,7 +4,9 @@
 
 [![tests](https://github.com/flashstacks06/SureOTA/actions/workflows/pruebas.yml/badge.svg)](https://github.com/flashstacks06/SureOTA/actions/workflows/pruebas.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Arduino library for updating devices over the internet without the fear of bricking them. A device only installs what **you signed** and, if it is an ESP32 and the new version fails, it **goes back to the previous one by itself**.
+Arduino library for updating devices over the internet without the fear of bricking them. By default a device only installs what **you signed** and, if it is an ESP32 and the new version fails, it **goes back to the previous one by itself**.
+
+▶ **[Watch the video](docs/video/SureOTA-en.mp4)** (79 seconds).
 
 > **Early release, not yet tested on physical boards.** The engine has automated tests, automatic rollback was tested in Espressif's emulator (ESP32), and the examples compile. Before using it on devices you cannot reach with a cable, complete the [on-board test list](docs/en/BOARD_TESTS.md).
 
@@ -22,10 +24,10 @@ pio run -t upload -t monitor                             # by cable, only this o
 `new` creates your signing key and a complete project with your Wi-Fi. To send the first update, change `"1.0.0"` to `"1.1.0"` in `src/main.cpp` and, in another terminal:
 
 ```bash
-pio run
-python3 ../SureOTA/tools/sureota.py sign .pio/build/esp32dev/firmware.bin --key my-product
-python3 ../SureOTA/tools/sureota.py serve --lan          # the board updates itself over Wi-Fi
+python3 ../SureOTA/tools/sureota.py send   # compiles, signs, publishes and serves: the board updates itself
 ```
+
+**Without signing?** To start with no keys and no password, use `new my-product --unsigned`; the rest is the same. Beware: whoever controls the server or the network can then install anything on your board. See [Security](docs/en/SECURITY.md#without-signatures).
 
 That is a test on your own network. For real devices, [publish over HTTPS](docs/en/PUBLISHING.md). To add SureOTA to a project you already have, follow the [step-by-step guide](docs/en/GUIDE.md).
 
@@ -41,7 +43,7 @@ The new version starts **on trial** (ESP32). If it does not prove that it works,
 
 ## What you get
 
-- **Mandatory signatures** (ECDSA P-256), checked *before* erasing flash.
+- **Signatures on by default** (ECDSA P-256), checked *before* erasing flash. You can turn them off explicitly.
 - **Automatic rollback** on ESP32, and blocking of a version that fails 3 times.
 - **Percentage rollout:** 10% today, 100% tomorrow, without signing again.
 - **Channels** (`stable`, `beta`…), several products and boards in one manifest.
@@ -116,7 +118,7 @@ Every ESP32 needs a partition table with **two** app slots (`ota_0` and `ota_1`)
 | [On-board tests](docs/en/BOARD_TESTS.md) | Checklist before selling devices |
 | [Contributing](docs/en/CONTRIBUTING.md) | Running the tests and adding platforms |
 
-Examples (comments in Spanish): [`Minimo`](examples/Minimo/Minimo.ino) (minimal), [`Completo`](examples/Completo/Completo.ino) (full), [`PortalLocal`](examples/PortalLocal/PortalLocal.ino) (local portal) and [`ConPanel`](examples/ConPanel/ConPanel.ino) (with panel).
+Examples: [`Minimal`](examples/Minimal/Minimal.ino) (minimal), [`Full`](examples/Full/Full.ino) (full), [`LocalPortal`](examples/LocalPortal/LocalPortal.ino) (local portal), [`NoSignature`](examples/NoSignature/NoSignature.ino) (no keys), [`ButtonInstall`](examples/ButtonInstall/ButtonInstall.ino) (install on button press), [`HealthCheck`](examples/HealthCheck/HealthCheck.ino) (your own health check), [`FromSDCard`](examples/FromSDCard/FromSDCard.ino) (from an SD card) and [`WithPanel`](examples/WithPanel/WithPanel.ino) (with panel).
 
 ## Other options worth knowing
 
@@ -124,7 +126,7 @@ Checked in December 2026, according to their own documentation:
 
 | | SureOTA | [esp32FOTA](https://github.com/chrisjoyce911/esp32FOTA) | [ESP32-OTA-Pull](https://github.com/mikalhart/ESP32-OTA-Pull) | [ElegantOTA](https://github.com/ayushsharma82/ElegantOTA) (free) |
 |---|---|---|---|---|
-| Firmware signature | Mandatory | Optional | Not mentioned | No (MD5) |
+| Firmware signature | On by default | Optional | Not mentioned | No (MD5) |
 | Managed automatic rollback | Yes (ESP32) | Not mentioned | Not mentioned | Not mentioned |
 | Percentage of devices | Yes | Not mentioned | No; by MAC | No |
 | File system image | Yes | Yes | Not mentioned | Yes |

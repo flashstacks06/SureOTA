@@ -4,10 +4,11 @@
 
 | Opción | Predeterminado | Para qué |
 |---|---|---|
-| `identity`, `keys` | — | Obligatorias. Hasta 4 llaves públicas |
+| `identity`, `keys` | — | Obligatorias. Hasta 4 llaves públicas (ninguna con `allowUnsigned`) |
+| `allowUnsigned` | no | Instala sin comprobar firmas. Ver [Seguridad](SEGURIDAD.md#sin-firma) |
 | `minSignatures` | 1 | Cuántas llaves distintas deben haber firmado |
 | `manifestUrl`, `caCert`, `headers` | — | Las cabeceras solo se mandan al servidor del manifiesto, nunca a otro |
-| `allowInsecure` | no | Permite `http://` o no comprobar el certificado. La firma se exige igual |
+| `allowInsecure` | no | Permite `http://` o no comprobar el certificado. La firma se exige igual salvo con `allowUnsigned` |
 | `httpTimeoutMs`, `tlsRxBuffer` | 15 s, 16384 | El segundo, solo en ESP8266 |
 | `channel` | `stable` | Canal que sigue el equipo |
 | `deviceId` | MAC | Con él se reparte el porcentaje |
@@ -85,6 +86,8 @@ Los errores y su solución están en [Problemas comunes](PROBLEMAS.md).
 |---|---|
 | `new NOMBRE [--board esp32dev]` | Crea un proyecto completo de PlatformIO en la carpeta `NOMBRE`, listo para grabar. Si la llave ya existe, la reutiliza |
 | `new NOMBRE --arduino` | Lo mismo, como sketch de Arduino IDE. Aquí `--board` solo es el nombre de tu placa en la identidad (`board-v1` si no lo pones) |
+| `new NAME --unsigned` | Proyecto sin llaves ni firma |
+| `send [ARCHIVO.bin]` | Dentro del proyecto: compila (PlatformIO), publica, firma si el firmware lleva tu llave y sirve en tu red. `--no-serve` solo publica |
 | `create-key NOMBRE [--out archivo.h]` | Crea una llave en `~/.sureota` |
 | `sign ARCHIVO --key NOMBRE` | Firma y agrega al manifiesto. `--channel`, `--rollout`, `--notes`, `--min-from`, `--url-base`, `--fs` |
 | `rollout VERSION N` | Cambia a cuántos equipos les toca |

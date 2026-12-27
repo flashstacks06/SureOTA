@@ -17,3 +17,11 @@ It protects against someone who controls your server, your network or your domai
 ## Reporting a vulnerability
 
 Do not open a public issue with the details. Use **Security → Report a vulnerability** on GitHub if available, or open an issue that only asks for a private contact.
+
+## Without signatures
+
+`c.allowUnsigned = true` (with no `keys`), `new --unsigned` and `sign --unsigned` turn the signature check off. It is off unless you ask for it.
+
+Without signatures, whoever controls the server, or the network if you use `http://`, **can install any firmware** on your devices. The SHA-256 then only detects corrupted downloads. Use it for learning and testing on your own network; if you must use it elsewhere, use HTTPS with `caCert`.
+
+To move to signatures: create a key, put it in `c.keys`, remove `allowUnsigned` and publish that version with `sign --key`. Devices without keys install it, and from then on require a signature. ESP8266 cannot roll back, so try it on one board first.

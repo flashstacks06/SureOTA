@@ -28,7 +28,7 @@ SureOTA Pro es un servidor aparte, con usuario y contraseña, que guarda las ver
 python3 tools/sureota.py upload --panel https://panel.ejemplo.com
 ```
 
-Pide un acceso de terminal, que se crea en la sección Cuenta del panel. Después, el porcentaje se cambia en el panel, no en tu carpeta. En la placa, usa el ejemplo `ConPanel`.
+Pide un acceso de terminal, que se crea en la sección Cuenta del panel. Después, el porcentaje se cambia en el panel, no en tu carpeta. En la placa, usa el ejemplo `WithPanel`.
 
 ## El certificado raíz
 

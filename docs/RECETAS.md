@@ -63,7 +63,7 @@ Sin `manifestUrl`, define `healthy()` o llama a `confirm()`: si no, la versión 
 
 ## Portal local
 
-[`PortalLocal`](../examples/PortalLocal/PortalLocal.ino) muestra una página en el propio equipo para subir los dos archivos. La firma se exige igual.
+[`LocalPortal`](../examples/LocalPortal/LocalPortal.ino) muestra una página en el propio equipo para subir los dos archivos. La firma se exige igual.
 
 | Bien firmada | Alterada o de otra llave |
 |---|---|

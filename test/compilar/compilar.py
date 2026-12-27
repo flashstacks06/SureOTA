@@ -16,17 +16,18 @@ RAIZ = AQUI.parent.parent
 def llave():
     """Llave desechable solo para poder compilar."""
     h = AQUI / "ota_key.h"
-    if not h.exists():
+    if not h.exists() or "OTA_KEY_MY_PRODUCT" not in h.read_text():
         pem = subprocess.run("openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl pkey -pubout", shell=True,
                              check=True, capture_output=True, text=True).stdout
-        h.write_text(f'#pragma once\nstatic const char OTA_KEY_MI_PRODUCTO[] = R"PEM({pem})PEM";\n')
+        h.write_text(f'#pragma once\nstatic const char OTA_KEY_MI_PRODUCTO[] = R"PEM({pem})PEM";\n'
+                     f'static const char OTA_KEY_MY_PRODUCT[] = R"PEM({pem})PEM";\n')
 
 
 def revisar(env):
     """verifyRollbackLater debe ser la de la librería (T): si es la débil de Arduino (W), nunca habría regreso."""
     carpeta = AQUI / ".pio" / "build" / env
     contenido = (carpeta / "firmware.bin").read_bytes()
-    if contenido[:1] != b"\xe9" or len(set(re.findall(rb"SUREOTA1\|mi-producto\|placa-v1\|1\.0\.0\|", contenido))) != 1:
+    if contenido[:1] != b"\xe9" or len(set(re.findall(rb"SUREOTA1\|(?:mi-producto\|placa|my-product\|board)-v1\|1\.0\.0\|", contenido))) != 1:
         return "la identidad no está en el .bin"
     if env.startswith("8266"):
         return None
@@ -66,7 +67,7 @@ def main():
     llave()
     mal = 0
     for env in pedidos:
-        ejemplos = [AQUI / "sin_wifi"] if env.endswith("-h2") else [RAIZ / "examples" / x for x in ("Minimo", "Completo", "PortalLocal", "ConPanel")]
+        ejemplos = [AQUI / "sin_wifi"] if env.endswith("-h2") else [RAIZ / "examples" / x for x in ("Minimal", "Full", "LocalPortal", "WithPanel", "NoSignature", "ButtonInstall", "HealthCheck", "FromSDCard")]
         for ej in ejemplos:
             r = subprocess.run(["pio", "run", "-d", str(AQUI), "-e", env], env={**os.environ, "SUREOTA_EJEMPLO": str(ej)},
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

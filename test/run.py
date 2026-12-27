@@ -203,6 +203,9 @@ def preparar(t):
     cli("sign", t / "malo.bin", "--key", "uno", "--key", "dos", "--dir", t / "cambio", ok=False)
     cli("sign", t / "malo.bin", "--key", "uno", "--key", "dos", "--outgoing-key", "--dir", t / "cambio")
     cli("create-key", "uno", ok=False)
+    cli("create-key", "uno", "--out", t / "reuso.h")
+    if "OTA_KEY_UNO" not in (t / "reuso.h").read_text():
+        sys.exit("No reutilizó la llave para la cabecera.")
     cli("create-key", "cuatro", "--out", t / "llave.h")
     if "OTA_KEY_CUATRO" not in (t / "llave.h").read_text() or "PRIVATE" in (t / "llave.h").read_text():
         sys.exit("El .h de la llave está mal.")
@@ -251,7 +254,50 @@ def preparar(t):
     p = json.loads((t / "publicar" / "manifest.json").read_text())["packages"][0]
     if p["rollout"] != 50 or datos(p)["channel"] != "estable" or datos(p)["notes"] != "hola":
         sys.exit("Los nombres en español dejaron de funcionar.")
+    probar_sin_firma(t, nuevo)
     probar_servidor(t)
+
+
+def probar_sin_firma(t, con_llave):
+    def binario(carpeta, nombre, contenido):
+        ruta = t / carpeta / "build" / nombre / "s.ino.bin"
+        ruta.parent.mkdir(parents=True)
+        ruta.write_bytes(contenido)
+
+    for nombre, extra, codigo in (("libre", ("--arduino",), "libre.ino"), ("libre-pio", (), "src/main.cpp")):
+        cli("new", nombre, "--unsigned", *extra, cwd=t)
+        hecho = (t / nombre / codigo).read_text()
+        if ("c.allowUnsigned = true;" not in hecho or "ota_key" in hecho or "c.keys" in hecho or re.search("@[A-Z_]+@", hecho)
+                or list((t / nombre).rglob("ota_key.h")) or (LLAVES / f"{nombre}.pem").exists()):
+            sys.exit("El proyecto sin firma salió mal.")
+    # mbedTLS deja el encabezado suelto en cualquier binario: eso no es una llave.
+    libre = firmware("1.1.0") + b"-----BEGIN PUBLIC KEY-----\0-----END PUBLIC KEY-----\0"
+    cli("send", "--no-serve", cwd=t / "libre", ok=False)  # sin compilar
+    binario("libre", "esp32", libre)
+    if "UNSIGNED" not in cli("send", "--no-serve", cwd=t / "libre"):
+        sys.exit("send no publicó sin firma.")
+    if json.loads((t / "libre" / "publish" / "manifest.json").read_text())["packages"][0]["signatures"] != []:
+        sys.exit("Lo publicado sin firma lleva firmas.")
+    d = t / "libre" / "publish"
+    if "UNSIGNED" not in cli("verify", "--dir", d):
+        sys.exit("verify no avisó que va sin firma.")
+    cli("verify", "--dir", d, "--public-key", LLAVES / "uno.pub.pem", ok=False)
+    cli("verify", "--dir", t / "a", ok=False)  # lo firmado no se da por bueno sin llave
+    binario("libre", "esp32c3", libre)
+    if "several builds" not in cli("send", "--no-serve", cwd=t / "libre", ok=False):
+        sys.exit("send eligió entre varios sin preguntar.")
+    cli("sign", t / "libre" / "build" / "esp32" / "s.ino.bin", "--dir", t / "y", ok=False)  # ni --key ni --unsigned
+    cli("sign", t / "libre" / "build" / "esp32" / "s.ino.bin", "--key", "uno", "--unsigned", "--dir", t / "y", ok=False)
+    (t / "con.bin").write_bytes(con_llave)
+    cli("sign", t / "con.bin", "--unsigned", "--dir", t / "y", ok=False)  # ese firmware exige firma
+    binario("firmado", "esp32", con_llave)
+    if "Signed" not in cli("send", "--no-serve", cwd=t / "firmado"):
+        sys.exit("send no firmó.")
+    cli("verify", "--dir", t / "firmado" / "publish", "--public-key", LLAVES / "uno.pub.pem")
+    (t / "ajena.bin").write_bytes(con_llave.replace(b"KEY-----\nM", b"KEY-----\nN"))
+    cli("send", t / "ajena.bin", "--no-serve", "--dir", t / "y", ok=False)  # llave que no está: nunca sin firma
+    if (t / "y").exists():
+        sys.exit("Se publicó algo que debía rechazarse.")
 
 
 def probar_servidor(t):

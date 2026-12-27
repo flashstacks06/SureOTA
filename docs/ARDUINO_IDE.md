@@ -47,8 +47,7 @@ Si vas a usar más de un tipo de placa, dale a cada uno su nombre con `--board`,
 
 ```bash
 cd mi-producto
-python3 ../libraries/SureOTA/tools/sureota.py sign build/esp32.esp32.esp32/mi-producto.ino.bin --key mi-producto
-python3 ../libraries/SureOTA/tools/sureota.py serve --lan
+python3 ../libraries/SureOTA/tools/sureota.py send
 ```
 
 Firma siempre el que termina en **`.ino.bin`**. El `.merged.bin` contiene la flash completa y solo sirve por cable; la herramienta lo rechaza.
@@ -63,13 +62,17 @@ Los ejemplos están en **Archivo > Ejemplos > SureOTA**. No traen llave, así qu
 2. Crea la llave junto al `.ino`:
 
 ```bash
-python3 libraries/SureOTA/tools/sureota.py create-key mi-producto --out Minimo/ota_key.h
+python3 libraries/SureOTA/tools/sureota.py create-key my-product --out Minimal/ota_key.h
 ```
 
 3. Vuelve a abrir el sketch para ver el archivo nuevo.
 
-Para tu propio sketch es igual: crea la llave y copia lo que necesites del ejemplo `Minimo`.
+Para tu propio sketch es igual: crea la llave y copia lo que necesites del ejemplo `Minimal`.
 
 ## Después
 
 Para equipos reales, [publica con HTTPS](PUBLICAR.md), quita `allowInsecure` y completa las [pruebas en placa](PRUEBAS_EN_PLACA.md). Si algo falla, mira [Problemas comunes](PROBLEMAS.md).
+
+## Sin firmar
+
+Para empezar sin llaves ni contraseña, agrega `--unsigned` a `new --arduino`. El paso de `send` es igual. Ver [lo que pierdes](SEGURIDAD.md#sin-firma).

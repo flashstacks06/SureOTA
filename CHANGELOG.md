@@ -1,5 +1,18 @@
 # Cambios
 
+## Sin publicar
+
+- Firma opcional: `c.allowUnsigned`, `new --unsigned` y `sign --unsigned`. Sigue activada de fábrica.
+- `sureota.py send`: compila, publica y sirve en un paso, desde la carpeta del proyecto.
+- `verify` ya no exige `--public-key` para lo que va sin firma (lo marca `UNSIGNED`).
+- Todos los ejemplos están en inglés. `Minimo`, `Completo`, `PortalLocal` y `ConPanel` ahora se llaman `Minimal`, `Full`, `LocalPortal` y `WithPanel`, y usan `my-product` / `OTA_KEY_MY_PRODUCT`.
+- Ejemplos nuevos: `NoSignature`, `ButtonInstall`, `HealthCheck` y `FromSDCard`.
+- En ESP32 con regreso automático, un error de estado al iniciar bloquea las instalaciones y mantiene la vigilancia de la prueba.
+- `begin()` conserva la configuración durante una escritura, una prueba o un reinicio pendiente.
+- El límite de intentos también se aplica a reintentos directos. Si falla el guardado de `forgetFailures()`, se conserva el bloqueo.
+- La confirmación automática y manual caduca al alcanzar `trialMs`. En equipos con regreso automático, la confirmación automática requiere `stableMs < trialMs`.
+- El ejemplo Completo deja desactivada la escritura del sistema de archivos por defecto.
+
 ## 0.3.0
 
 - `sureota.py new NOMBRE --arduino`: crea un sketch listo para Arduino IDE. Guía nueva en español e inglés.

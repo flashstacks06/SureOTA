@@ -1,6 +1,7 @@
 #include "arduino.h"
 #if defined(ESP32)
 #include <Preferences.h>
+#include <nvs.h>
 #include <Update.h>
 #include <esp_ota_ops.h>
 #include <esp_partition.h>
@@ -55,11 +56,16 @@ std::string ArduinoPlatform::deviceId() {
 
 // Todo en un solo valor, para que se guarde completo o no se guarde.
 bool ArduinoPlatform::load(State& s) {
-  Preferences p;
-  if (!p.begin("sureota", false)) return false;
-  std::string v = p.isKey("estado") ? p.getString("estado").c_str() : "";
-  p.end();
-  return v.empty() || decodeState(v, s);
+  // Solo una clave ausente equivale al primer arranque. Preferences::isKey
+  // también devuelve false cuando la consulta de NVS falla.
+  nvs_handle_t handle;
+  if (nvs_open("sureota", NVS_READWRITE, &handle) != ESP_OK) return false;
+  char value[107];  // 64 + 3 + 1 + 2 versiones de 17 + 4 separadores + terminador
+  size_t size = sizeof value;
+  esp_err_t result = nvs_get_str(handle, "estado", value, &size);
+  nvs_close(handle);
+  if (result == ESP_ERR_NVS_NOT_FOUND) return true;
+  return result == ESP_OK && size > 1 && decodeState(std::string(value, size - 1), s);
 }
 
 bool ArduinoPlatform::save(const State& s) {
