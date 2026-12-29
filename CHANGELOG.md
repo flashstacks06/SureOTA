@@ -1,6 +1,6 @@
 # Cambios
 
-## Sin publicar
+## 0.4.0
 
 - Raspberry Pi Pico W (RP2040) y Pico 2 W (RP2350), con el núcleo arduino-pico y sin regreso automático. `sureota.py new --board rpipicow` o `rpipico2w`; `sign` y `send` aceptan su `.bin`.
 - `SureOTAPortal`: página en el equipo para actualizar desde el navegador, con progreso y contraseña. Sin firma basta el `.bin`; con llaves pide también el manifiesto.
