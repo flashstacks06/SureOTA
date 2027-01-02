@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" role="img" aria-label="Three steps: create the project, flash it by cable once, then send updates over Wi-Fi" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4A5A67"/></marker></defs>
+<rect x="1" y="1" width="958" height="298" rx="16" fill="#FFFFFF" stroke="#C9D5DE"/>
+<rect x="30" y="46" width="260" height="196" rx="12" fill="#F6F9FB" stroke="#0B6BCB" stroke-width="2"/>
+<circle cx="160" cy="46" r="20" fill="#0B6BCB"/><text x="160" y="52" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="160" y="100" font-size="18" font-weight="700" fill="#10212E" text-anchor="middle">Create the project</text>
+<text x="160" y="132" font-size="14" fill="#4A5A67" text-anchor="middle">Makes your signing key</text>
+<text x="160" y="153" font-size="14" fill="#4A5A67" text-anchor="middle">and a ready-made sketch</text>
+<rect x="46" y="186" width="228" height="38" rx="8" fill="#10212E"/><text x="160" y="210" font-size="13" fill="#E8F1F8" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">sureota.py new my-product</text>
+<polyline points="292,144 347,144" fill="none" stroke="#4A5A67" stroke-width="2.2" marker-end="url(#a)"/>
+<rect x="350" y="46" width="260" height="196" rx="12" fill="#F6F9FB" stroke="#0B6BCB" stroke-width="2"/>
+<circle cx="480" cy="46" r="20" fill="#0B6BCB"/><text x="480" y="52" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="480" y="100" font-size="18" font-weight="700" fill="#10212E" text-anchor="middle">Flash by cable</text>
+<text x="480" y="132" font-size="14" fill="#4A5A67" text-anchor="middle">Only the first time,</text>
+<text x="480" y="153" font-size="14" fill="#4A5A67" text-anchor="middle">with the USB cable</text>
+<rect x="366" y="186" width="228" height="38" rx="8" fill="#10212E"/><text x="480" y="210" font-size="13" fill="#E8F1F8" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">pio run -t upload</text>
+<polyline points="612,144 667,144" fill="none" stroke="#4A5A67" stroke-width="2.2" marker-end="url(#a)"/>
+<rect x="670" y="46" width="260" height="196" rx="12" fill="#F6F9FB" stroke="#1B7F3B" stroke-width="2"/>
+<circle cx="800" cy="46" r="20" fill="#1B7F3B"/><text x="800" y="52" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="800" y="100" font-size="18" font-weight="700" fill="#10212E" text-anchor="middle">Send updates</text>
+<text x="800" y="132" font-size="14" fill="#4A5A67" text-anchor="middle">Compiles, signs and serves.</text>
+<text x="800" y="153" font-size="14" fill="#4A5A67" text-anchor="middle">The board updates itself</text>
+<rect x="686" y="186" width="228" height="38" rx="8" fill="#10212E"/><text x="800" y="210" font-size="13" fill="#E8F1F8" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">sureota.py send</text>
+<text x="480" y="278" font-size="14" fill="#4A5A67" text-anchor="middle">Every new version: change the version number and repeat step 3.</text>
+</svg>

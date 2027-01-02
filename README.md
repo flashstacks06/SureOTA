@@ -12,26 +12,91 @@ Arduino library for updating devices over the internet without the fear of brick
 
 ## Quick start
 
-With the Arduino IDE, follow [this guide](docs/en/ARDUINO_IDE.md). With [PlatformIO](https://docs.platformio.org/en/latest/core/installation/index.html) you need Python 3.8+ and `openssl`.
+![Three steps: create the project, flash it by cable once, then send updates over Wi-Fi](docs/en/img/pasos.svg)
+
+You need [PlatformIO](https://docs.platformio.org/en/latest/core/installation/index.html), Python 3.8+, `openssl` and an ESP32 or ESP8266 with its USB cable. No server: for this test your computer is the server.
+
+**1. Create the project.** It asks you for a key password and your Wi-Fi (2.4 GHz).
 
 ```bash
 git clone https://github.com/flashstacks06/SureOTA.git
 python3 SureOTA/tools/sureota.py new my-product          # other boards: --board esp32-s3-devkitc-1, d1_mini…
-cd my-product
-pio run -t upload -t monitor                             # by cable, only this once
 ```
 
-`new` creates your signing key and a complete project with your Wi-Fi. To send the first update, change `"1.0.0"` to `"1.1.0"` in `src/main.cpp` and, in another terminal:
+**2. Flash it by cable**, only this once. Leave the monitor open.
 
 ```bash
-python3 ../SureOTA/tools/sureota.py send   # compiles, signs, publishes and serves: the board updates itself
+cd my-product
+pio run -t upload -t monitor
 ```
 
-**Without signing?** To start with no keys and no password, use `new my-product --unsigned`; the rest is the same. Beware: whoever controls the server or the network can then install anything on your board. See [Security](docs/en/SECURITY.md#without-signatures).
+You should see `Version 1.0.0, start: …` in the monitor.
 
-That is a test on your own network. For real devices, [publish over HTTPS](docs/en/PUBLISHING.md). To add SureOTA to a project you already have, follow the [step-by-step guide](docs/en/GUIDE.md).
+**3. Send an update.** Change `"1.0.0"` to `"1.1.0"` in `src/main.cpp` and, in another terminal, inside `my-product`:
+
+```bash
+python3 ../SureOTA/tools/sureota.py send
+```
+
+`send` asks for your key password. Keep it running, with the board on the same network as your computer. The test project checks every 30 seconds, and the monitor shows, in order:
+
+```text
+OTA: new version available (…)
+OTA: installing (…)
+OTA: installed, restarting (…)
+Version 1.1.0, start: …
+```
+
+On ESP32, `OTA: confirmed: the new version works` follows once it passes its trial.
 
 > **Keep a copy of your private key** (`~/.sureota`) outside your computer. Without it you will not be able to update your devices over the internet again.
+
+That is a test on your own network. For real devices, [publish over HTTPS](docs/en/PUBLISHING.md).
+
+### Which one is your case?
+
+| I want to… | Go here |
+|---|---|
+| Use the **Arduino IDE** | [Arduino IDE guide](docs/en/ARDUINO_IDE.md) |
+| Add it to **a project I already have** | [Step-by-step guide](docs/en/GUIDE.md) |
+| Just **upload a `.bin` from the browser** | [`LocalPortal` example](examples/LocalPortal/LocalPortal.ino) (unsigned as written; set a password) |
+| Start **without signing keys** | `new my-product --unsigned` — anyone who controls the server or your network can then install anything ([details](docs/en/SECURITY.md#without-signatures)) |
+
+## What it looks like in your code
+
+The essential part, for an ESP32. `ota_key.h` is the file with your public key that `new` or `create-key` writes for you.
+
+```cpp
+#include <SureOTA.h>
+#include <WiFi.h>
+#include "ota_key.h"
+
+SureOTA ota;
+
+// paste your server's root certificate (PEM)
+const char* ROOT_CA = "-----BEGIN CERTIFICATE-----\n...";
+
+void setup() {
+  Serial.begin(115200);
+  WiFi.begin("YOUR_NETWORK", "YOUR_PASSWORD");
+
+  SureOTAConfig c;
+  c.identity = SUREOTA_ID("my-product", "board-v1", "1.0.0");   // what this device is
+  c.keys = {OTA_KEY_MY_PRODUCT};                                // whose updates it accepts
+  c.manifestUrl = "https://example.com/ota/manifest.json";      // where it looks for them
+  c.caCert = ROOT_CA;                                           // to check that the server is yours
+  c.onEvent = [](sureota::Event e, sureota::Error err) { Serial.printf("OTA: event %d, %s\n", (int)e, sureota::errorText(err)); };
+  sureota::Error e = ota.begin(c);
+  if (e != sureota::Error::Ok) Serial.println(sureota::errorText(e));
+}
+
+void loop() {
+  if (WiFi.status() == WL_CONNECTED || ota.onTrial()) ota.handle();   // does everything else
+  // your code
+}
+```
+
+Full version with error messages and other chips: [`Minimal`](examples/Minimal/Minimal.ino).
 
 ## How it works
 
@@ -40,6 +105,12 @@ That is a test on your own network. For real devices, [publish over HTTPS](docs/
 The new version starts **on trial** (ESP32). If it does not prove that it works, the device returns to the previous one:
 
 ![The new version is confirmed after working for 30 seconds in a row; if it fails, the device goes back, and the third failure blocks that version](docs/en/img/prueba.svg)
+
+### Signing from the terminal
+
+![Tool output when signing a version for 10% of devices, verifying it and raising it to 100%](docs/img/terminal.png)
+
+For real releases you can sign for a few devices first, check the result with `verify` and then raise the percentage. See [Publishing](docs/en/PUBLISHING.md).
 
 ## What you get
 
@@ -78,6 +149,19 @@ The library is free and complete: it signs, updates and rolls back without the p
 
 ## Compatibility
 
+| Board | Signed updates | Goes back by itself if it fails |
+|---|---|---|
+| ESP32 family | ✅ | ✅ |
+| ESP8266 | ✅ | ❌ |
+| Raspberry Pi Pico W / Pico 2 W | ✅ | ❌ |
+
+**Not yet tested on physical boards;** automatic rollback was only tested in the ESP32 emulator. On ESP8266 and Pico, a version that does not boot can only be fixed by cable.
+
+Every ESP32 needs a partition table with **two** app slots (`ota_0` and `ota_1`). Most default tables have them; `huge_app` does not.
+
+<details>
+<summary><b>Chip-by-chip build results</b></summary>
+
 "Compiles" means the examples were built for that chip, not that they were tested on a board.
 
 | Chip | Arduino 2.0.17 | Arduino 3.3.13 | Arduino 4.0.0 |
@@ -93,7 +177,12 @@ The library is free and complete: it signs, updates and rolls back without the p
 
 The official PlatformIO platform only ships Arduino 2. For newer chips use [pioarduino](https://github.com/pioarduino/platform-espressif32) or the Arduino IDE.
 
+</details>
+
 ![The ESP32 keeps the previous version in another partition; the ESP8266 replaces it on restart](docs/en/img/copias.svg)
+
+<details>
+<summary><b>ESP8266 and Pico W / Pico 2 W: limits and setup</b></summary>
 
 **The ESP8266 cannot roll back by itself.** On restart it copies the new version over the old one, so there is no backup. Signature, hash, percentage and channels work the same, but a signed version that does not boot can only be fixed by cable. Test longer with few devices. Also:
 
@@ -108,7 +197,7 @@ The official PlatformIO platform only ships Arduino 2. For newer chips use [pioa
 - In your own PlatformIO project add `lib_ignore = iLabs Hearth`.
 - They do not accept file system images, which would erase that space and SureOTA's state.
 
-Every ESP32 needs a partition table with **two** app slots (`ota_0` and `ota_1`). Most default tables have them; `huge_app` does not.
+</details>
 
 ## Documentation
 
@@ -130,6 +219,9 @@ Examples: [`Minimal`](examples/Minimal/Minimal.ino) (minimal), [`Full`](examples
 
 ## Other options worth knowing
 
+<details>
+<summary><b>Comparison with other libraries</b></summary>
+
 Checked in December 2026, according to their own documentation:
 
 | | SureOTA | [esp32FOTA](https://github.com/chrisjoyce911/esp32FOTA) | [ESP32-OTA-Pull](https://github.com/mikalhart/ESP32-OTA-Pull) | [ElegantOTA](https://github.com/ayushsharma82/ElegantOTA) (free) |
@@ -144,6 +236,8 @@ Checked in December 2026, according to their own documentation:
 | Time in use | New | Years | Years | Years |
 
 If you only want a page to upload a `.bin` at your desk, both work; ElegantOTA has years of use behind it.
+
+</details>
 
 **What SureOTA does not do:** differential updates, compressed firmware, `.bin` encryption, or ready-made MQTT/BLE transports. To see the state of every device there is [SureOTA Pro](#free-library-and-paid-panel).
 
